@@ -7,8 +7,12 @@ import { RUBRIQUES, nomDomaine } from "./rubriques.js";
 import { nonFait } from "./mots.js";
 import { fenetreAjouter, bilan, fenetreBilan, fenetreDetail, fenetreDire, fenetreReporter, nomStatut, SANS_QUESTION, seances } from "./fenetres.js";
 
-const ouverts = new Set();
-export const depliant = (cle, attrs, ...enfants) => h("details", { ...attrs, open: ouverts.has(cle), ontoggle: ev => { ev.target.open ? ouverts.add(cle) : ouverts.delete(cle); } }, ...enfants);
+/* Seuls les gestes sont retenus : ouvert donne l’état de départ, sans jamais défaire un choix. */
+const choix = new Map();
+export const depliant = (cle, { ouvert = false, ...attrs }, ...enfants) => {
+  const etat = () => choix.get(cle) ?? ouvert;
+  return h("details", { ...attrs, open: etat(), ontoggle: ev => { if (ev.target.open !== etat()) choix.set(cle, ev.target.open); } }, ...enfants);
+};
 export const repli = (cle, nom, nombre, liste) => depliant(cle, { class: "attendre" },
   h("summary", { "data-fk": cle }, h("span", { class: "gros" }, nom), h("span", { class: "etat" }, String(nombre)), ic("chevron")), liste);
 

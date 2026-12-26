@@ -1,10 +1,14 @@
-/* Ce que partagent les écrans Agenda, CNAM et 113. */
+/* Ce que partagent les écrans des rubriques. */
 import { h, ic } from "./dom.js";
-import { dateFr, heureFr, heureParis, jourDe, longue } from "./dates.js";
+import { dateFr, heureFr, heureParis, jourDe, longue, plusJours } from "./dates.js";
 import { soucis } from "./affichage.js";
+import { second } from "./fenetres.js";
 
 export const heureDe = instant => heureFr(heureParis(new Date(instant)));
 export const plat = (...x) => x.flat(3).filter(Boolean);
+export const majuscule = s => s[0].toUpperCase() + s.slice(1);
+export function bouton(nom, fk, action) { const b = second(nom, action); b.dataset.fk = fk; return b; }
+export const jourDit = (ctx, d) => d === ctx.m.aujourdhui ? "aujourd’hui" : d === plusJours(ctx.m.aujourdhui, 1) ? "demain" : longue(d) + (d.slice(0, 4) !== ctx.m.aujourdhui.slice(0, 4) ? " " + d.slice(0, 4) : "");
 export const etiquette = (texte, classe = "") => h("span", { class: "tag " + classe }, texte);
 
 export function entete(ctx, titre, ...sous) {

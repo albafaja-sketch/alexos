@@ -260,7 +260,7 @@ dialog .faits { margin-top: 16px; }
 }
 .avis:not([hidden]), .version:not([hidden]) { display: flex; }
 
-/* ---- Rubriques Agenda, CNAM et 113 ---- */
+/* ---- Rubriques ---- */
 .message { margin-top: 14px; }
 .discret { color: var(--encre-douce); font-size: 13px; }
 .alerte { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: #f0f0f2; color: var(--encre); font-size: 14px; }
@@ -408,6 +408,75 @@ dialog .faits { margin-top: 16px; }
 .histo ol li { display: grid; grid-template-columns: 92px minmax(0, 1fr); padding: 6px 0; font-size: 14px; }
 .histo small { display: block; font-size: 13px; color: var(--encre-douce); }
 
+/* Cuisine et Sport */
+.mesure { font-size: 15px; font-weight: 600; margin-right: 4px; }
+.sport .marques, .cuisine .marques { align-items: center; }
+.tables { display: grid; gap: 12px; }
+.vide-plat { margin-top: 2px; color: var(--encre-douce); }
+.plat .discret { margin-top: 8px; }
+.pause { padding: 22px 16px; }
+.pause h2 { font: 650 20px/1.3 var(--titre); margin-bottom: 4px; }
+.pause .quand-seance { margin-top: 10px; }
+.ouvrable > summary { min-height: 50px; }
+.carte > .ouvrable { border-top: 1px solid var(--filet); margin-top: 12px; }
+.carte > .ouvrable > summary { padding: 0; font-size: 15px; font-weight: 500; color: var(--encre); }
+.carte > .ouvrable[open] { border-bottom: 1px solid var(--filet); padding-bottom: 14px; }
+.seances summary { padding: 9px 0; }
+.seances summary strong { display: block; font-weight: 600; line-height: 1.4; }
+.seances summary small { display: block; font-size: 13px; line-height: 1.4; color: var(--encre-douce); }
+.contenu { padding-bottom: 16px; }
+.contenu .valider { margin-top: 12px; }
+.contenu .note { padding: 0; }
+.stocks li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 9px 0; }
+.stocks small { font-size: 13px; color: var(--encre-douce); }
+
+.cuisiner { font-size: 16px; }
+.preparer { display: grid; gap: 14px; }
+.bloc h4 { margin: 0 0 4px; font: 600 14px/1.3 var(--texte); color: var(--encre-douce); }
+.bloc ul li { position: relative; padding: 3px 0 3px 18px; line-height: 1.45; }
+.bloc ul li::before { content: ""; position: absolute; left: 3px; top: 12px; width: 6px; height: 6px; border-radius: 50%; background: var(--trait); }
+.bloc.acheter li::before { background: var(--rose); }
+.preparer + .bloc { margin-top: 18px; }
+.etapes { counter-reset: etape; }
+.etapes li { counter-increment: etape; display: grid; grid-template-columns: 38px minmax(0, 1fr); padding: 12px 0; border-top: 1px solid var(--filet); font-size: 18px; line-height: 1.5; }
+.etapes li::before { content: counter(etape); font: 650 20px/1.35 var(--titre); color: var(--rose-encre); }
+
+.consignes { margin-bottom: 12px; color: var(--encre-douce); font-size: 14px; }
+.deroule > li { border-top: 1px solid var(--filet); }
+.deroule > li:first-child { border-top: 0; }
+.etape { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 0; color: var(--encre-douce); }
+.fin { text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+.etape .fin { flex: none; }
+.fin small { display: block; font-size: 13px; color: var(--encre-douce); }
+.exercice summary { min-height: 54px; padding: 7px 0; }
+.exercice strong { display: block; font-weight: 600; line-height: 1.35; }
+.exercice summary small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--encre-douce); }
+.exercice .fin { font-weight: 500; max-width: 124px; }
+.tours { margin: 8px 0; padding: 4px 12px 2px; border-radius: 12px; background: rgba(30, 30, 40, .035); }
+.deroule > .tours, .tours + li { border-top: 0; }
+.nom-tours { padding: 6px 0 2px; font: 650 15px/1.3 var(--titre); color: var(--rose-encre); }
+.deroule + .discret { margin-top: 10px; }
+.fiche-exo { padding: 2px 0 16px; }
+.dessin { display: block; width: 100%; max-width: 460px; height: auto; margin: 0 auto; padding: 10px 6px; background: #fff; border-radius: 12px; }
+.a-venir { padding: 22px 14px; text-align: center; color: var(--encre-douce); border: 1px dashed var(--trait); border-radius: 12px; }
+.fiche-exo .faits { margin-top: 12px; padding: 0; font-size: 14px; }
+.reperes-exo { margin-top: 12px; }
+.reperes-exo li { position: relative; padding: 4px 0 4px 20px; line-height: 1.45; }
+.reperes-exo li::before { content: ""; position: absolute; left: 4px; top: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--rose); }
+.fiche-exo .discret { margin-top: 10px; }
+.bilan { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 0 12px; }
+.bilan > div { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--bord); background: #fff; }
+.bilan > .lu { background: #e4eee8; border-color: transparent; }
+.bilan dt { font-size: 12px; color: var(--encre-douce); }
+.bilan dd { font-size: 14px; font-weight: 500; }
+.bilan .lu dt, .bilan .lu small { color: #345a45; }
+.bilan small { display: block; font-size: 12.5px; font-weight: 400; color: var(--encre-douce); }
+
+/* Sur téléphone, le dessin prend toute la largeur de la carte, même dans un groupe. */
+@media (max-width: 639px) {
+  .tours { margin: 8px -12px; }
+  .dessin { width: calc(100% + 24px); max-width: none; margin: 0 -12px; padding: 6px 2px; border-radius: 0; }
+}
 /* ---- Largeurs ---- */
 @media (min-width: 640px) {
   .depart { padding: 16px 20px; grid-template-columns: auto 1fr auto; gap: 2px 28px; }
@@ -436,6 +505,9 @@ dialog .faits { margin-top: 16px; }
   .ouverture h1 { font-size: 34px; }
   .etiquette { display: inline-block; position: static; margin-bottom: 10px; }
   .ligne { grid-template-columns: 66px 44px minmax(0, 1fr) auto; }
+  .preparer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cote .preparer { grid-template-columns: minmax(0, 1fr); }
+  .sport .seance, .cuisine .seance { padding: 18px 20px; }
   .ligne .doux { padding: 0 10px; font-size: 13px; }
   .ligne .doux span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .ligne .secondaire { display: inline-flex; }
@@ -445,6 +517,7 @@ dialog .faits { margin-top: 16px; }
 @media (min-width: 1180px) {
   .deux { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 32px; }
   .cote > :first-child { margin-top: 50px; }
+  .sport .cote > :first-child, .cuisine .cote > :first-child { margin-top: 26px; }
   .mot { max-width: 25em; }
   .cote .examens li { grid-template-columns: minmax(0, 1fr) auto; }
   .cote .examens .date { grid-column: 1 / -1; }

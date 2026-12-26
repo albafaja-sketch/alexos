@@ -38,6 +38,11 @@ function lireRecette(x) {
   if (!objet(x)) return null;
   const p = objet(x.portions) ? x.portions : {};
   return {
+    ...(texte(x.nom) && { nom: x.nom }),
+    ...(entier(x.duree) && { duree: x.duree }),
+    ...(Array.isArray(x.ingredients) && { ingredients: x.ingredients.flatMap(i =>
+      texte(i) ? [i] : objet(i) && texte(i.nom) && Number.isFinite(i.quantite) && i.quantite > 0 && texte(i.unite)
+        ? [{ nom: i.nom, quantite: i.quantite, unite: i.unite }] : []) }),
     portions: { ce_soir: entier(p.ce_soir) ? p.ce_soir : NON_VERIFIE, demain_midi: entier(p.demain_midi) ? p.demain_midi : NON_VERIFIE },
     stock: textes(x.stock), acheter: textes(x.acheter), materiel: textes(x.materiel), etapes: textes(x.etapes)
   };
@@ -59,6 +64,7 @@ function lireElement(x) {
 
 /* Gestes permis sur un élément. À 0 minute, une simple information : aucun par défaut. Une question se reconnaît à "actions":[] explicite. */
 export function gestes(t) {
+  if (t.garmin) return { question: false, cocher: t.statut !== "fait", reporter: false, retirer: false };
   const question = Array.isArray(t.actions) && t.actions.length === 0;
   const defaut = t.souplesse === "fixe" || t.total !== undefined || t.minutes === 0 ? [] : ["cocher", "reporter"];
   const permis = t.actions || defaut, ouvert = t.statut !== "fait";
@@ -113,7 +119,15 @@ export function lireJournee(brut, nom) {
   }
   if (!instantValide(x.publie_le)) alertes.push("L’heure de publication est illisible.");
 
-  const rubriques = lireRubriques(x.rubriques, [...elements, ...a_venir], objectifs, alertes);
+  const rubriques = lireRubriques(x.rubriques, [...elements, ...a_venir], objectifs, alertes, sources);
+  const garmin = new Map((rubriques.sport?.seances ?? []).map(s => [s.tache, s]));
+  for (const t of [...elements, ...a_venir]) {
+    const s = garmin.get(t.id);
+    if (!s) continue;
+    t.garmin = true;
+    if (s.realise) t.statut = "fait";
+    else if (s.date < x.date && t.statut !== "fait") t.statut = NON_VERIFIE;
+  }
   return { ok: true, alertes: [...new Set(alertes)], journee: {
     date: x.date, publie_le: instantOu(x.publie_le), rubriques, mot: texte(x.mot) || "", sources, elements, a_venir, objectifs,
     objectif_affiche: texte(x.objectif_affiche), resultats, resultatsLisibles

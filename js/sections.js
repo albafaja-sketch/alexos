@@ -3,11 +3,13 @@ import { calendriers, lireAgenda } from "./agenda.js";
 import { lireCnam } from "./cnam.js";
 import { lireTravail } from "./travail.js";
 import { exiger, instant, texte } from "./periodes.js";
+import { lireCuisine } from "./cuisine.js";
+import { lireSport } from "./sport.js";
 
-const lecteurs = { agenda: lireAgenda, cnam: lireCnam, travail: lireTravail };
+const lecteurs = { cuisine: lireCuisine, sport: lireSport, agenda: lireAgenda, cnam: lireCnam, travail: lireTravail };
 
 // Une rubrique douteuse ne peut jamais servir de preuve de disponibilité.
-export function lireRubriques(brut, elements, objectifs, alertes) {
+export function lireRubriques(brut, elements, objectifs, alertes, generales) {
   const resultat = {};
   if (brut === undefined) return resultat;
   if (!brut || typeof brut !== "object" || Array.isArray(brut)) {
@@ -35,6 +37,11 @@ export function lireRubriques(brut, elements, objectifs, alertes) {
             return { du: c.du, au: c.au, lu_le: c.lu_le };
           });
           return { nom, lu_le, du, au, calendrier, etat, raison: texte(raison) ? raison : undefined, certifications: details };
+        }
+        // Une lecture contradictoire ne peut confirmer ni stock ni activité.
+        if (generales && (cle === "cuisine" || cle === "sport") &&
+            !generales.some(s => s.nom === nom && s.lu_le === lu_le)) {
+          return { nom, lu_le: NON_VERIFIE };
         }
         return { nom, lu_le, du, au };
       });

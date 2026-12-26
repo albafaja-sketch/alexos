@@ -5,11 +5,10 @@ import { courte, duree, heureFr, jourDe, longue, NON_VERIFIE } from "./dates.js"
 import { gestes } from "./format.js";
 import { bilanCnam, chargeCnam, compteARebours } from "./cnam.js";
 import { NON_RECU } from "./periodes.js";
-import { fenetreDire, fenetreReporter, nomStatut, second } from "./fenetres.js";
+import { fenetreDire, fenetreReporter, nomStatut } from "./fenetres.js";
 import { boutonAnnuler, depliant, enAttente, etatDe, ligne, notesDe, pied } from "./affichage.js";
-import { entete, etiquette, heureDe, manque, plat } from "./vue-commun.js";
+import { bouton, entete, etiquette, heureDe, majuscule, manque, plat } from "./vue-commun.js";
 
-const majuscule = s => s[0].toUpperCase() + s.slice(1);
 const etapesDe = ctx => new Map((ctx.m.journee?.objectifs || []).flatMap(o => o.etapes.map(e => [e.id, e])));
 const parDate = (a, b) => (a.t.date + (a.t.heure || "99")).localeCompare(b.t.date + (b.t.heure || "99"));
 const quandTache = (ctx, t) => majuscule(t.date === ctx.m.aujourdhui ? "aujourd’hui" : longue(t.date)) + (t.heure ? " à " + heureFr(t.heure) : "");
@@ -43,7 +42,6 @@ function prochaine(ctx, r) {
         bouton("Noter", "seance-noter", () => fenetreDire(ctx, t.id)),
         attente && !t.coche && bouton("Annuler", "seance-annuler", () => ctx.annuler(attente)))));
 }
-function bouton(nom, fk, action) { const b = second(nom, action); b.dataset.fk = fk; return b; }
 
 /* ---------- Examens ---------- */
 function examens(ctx, r) {

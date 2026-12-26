@@ -12,8 +12,10 @@ import { vueAujourdhui, vueVide } from "./affichage.js";
 import { vueAgenda } from "./vue-agenda.js";
 import { vueCnam } from "./vue-cnam.js";
 import { vueTravail } from "./vue-travail.js";
+import { vueCuisine } from "./vue-cuisine.js";
+import { vueSport } from "./vue-sport.js";
 
-const VUES = { aujourdhui: vueAujourdhui, agenda: vueAgenda, cnam: vueCnam, travail: vueTravail };
+const VUES = { aujourdhui: vueAujourdhui, agenda: vueAgenda, cnam: vueCnam, travail: vueTravail, cuisine: vueCuisine, sport: vueSport };
 
 /* Décisions finales déjà connues : inutile de les rechercher. */
 const FINALES = new Set(["appliqué", "annulé"]), GENRES = new Set(["hors-ligne", "accès", "introuvable", "écriture", "limite", "occupé"]);
@@ -146,6 +148,7 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
   }
   function agir(type, cible, complements, texte, accord, ancienne) {
     let a;
+    if ((type === "reporter" || type === "retirer") && m.vue.taches.get(cible)?.garmin) return;
     if (Object.values(complements).some(ressembleACle)) { dire("Ce texte contient une clé GitHub : rien n’a été gardé."); return; }
     if ((type === "noter" || type === "ajouter") && !identites) { dire("Annuaire illisible. Saisie bloquée."); return; }
     if (dejaEnAttente(classees, { type, cible, complements })) { dire("C’est déjà gardé pour Lou."); return; }
@@ -177,7 +180,7 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
   }
 
   /* ---------- Rendu ---------- */
-  const ctx = { annuaire, get identites() { return identites; }, get m() { return m; }, get large() { return matchMedia(LARGE).matches; }, agir, annuler, actualiser,
+  const ctx = { auteur, annuaire, get identites() { return identites; }, get m() { return m; }, get large() { return matchMedia(LARGE).matches; }, agir, annuler, actualiser,
     appareil: () => appareil.ouvrir(ctx), effacerCopie: () => coffre.effacer(),
     nonEnvoyees: () => coffre.nonEnvoyees(etat.index),
     cocher: t => agir("cocher", t.id, {}, t.recette ? "Fait. Lou ajustera les stocks." : "Fait."),

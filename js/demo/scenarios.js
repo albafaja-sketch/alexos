@@ -1,4 +1,5 @@
 /* TOUT EST FICTIF. Journées et actions au format de docs/FORMAT-v3.md. */
+import { scenariosB } from "./lot-b.js";
 import { annuaireDense, lotA, lotDense } from "./lot-a.js";
 const J = "2030-04-09", MATIN = "T07:50:00+02:00";
 const fichier = j => ({ nom: j.date, contenu: JSON.stringify(j) });
@@ -141,5 +142,6 @@ export const SCENARIOS = {
   horsligne: { nom: "Hors ligne", maintenant: NOW, journees: () => [fichier(normale())], coupe: true },
   vide: { nom: "Journée vide, sans départ ni objectif", maintenant: NOW, journees: () => [fichier(vide())] },
   abimee: { nom: "Données mal formées et textes longs", maintenant: NOW, abime: true, journees: () => [fichier(abimee())], actions: () => [{ nom: "z1", contenu: "{" }] },
+  ...scenariosB,
   illisible: { nom: "Publication du jour illisible", maintenant: NOW, abime: true, journees: () => [{ nom: J, contenu: "{\"date\":" }, fichier({ ...vide(), date: "2030-04-08", publie_le: "2030-04-08" + MATIN })] }
 };

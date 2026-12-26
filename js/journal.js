@@ -129,7 +129,7 @@ export function superposer({ journee, journees = [], classees, aujourdhui }) {
       const c = parId.get(a.cible);
       if (!c || c.etat !== "appliqué") continue;
       const t = taches.get(c.action.cible);
-      if (!t) continue;
+      if (!t || (t.garmin && c.action.type !== "cocher")) continue;
       if (c.action.type === "cocher" && t.statut === "fait") { t.statut = "prévu"; t.inverse = a; }
       if (c.action.type === "ajouter") t.retrait = a;
       if (c.action.type === "reporter") {
@@ -140,7 +140,7 @@ export function superposer({ journee, journees = [], classees, aujourdhui }) {
       continue;
     }
     const t = taches.get(a.cible);
-    if (!t) continue;
+    if (!t || (t.garmin && a.type !== "cocher")) continue;
     if (a.type === "cocher") { t.statut = "fait"; t.coche = a; }
     if (a.type === "reporter") { deplacer(t, a.date); t.report = a; }
     if (a.type === "retirer") t.retrait = a;
@@ -151,6 +151,12 @@ export function superposer({ journee, journees = [], classees, aujourdhui }) {
     if (a.type === "cocher" && etat === "appliqué" && t && t.statut === "fait" && !t.coche && !annulee(a.id)) t.cocheTraitee = a;
   }
 
+  // Annuler une déclaration ne peut effacer une lecture de Garmin.
+  for (const s of journee?.rubriques?.sport?.seances ?? []) {
+    const t = taches.get(s.tache);
+    if (s.realise) t.statut = "fait";
+    else if (s.date < aujourdhui && t.statut !== "fait") t.statut = NON_VERIFIE;
+  }
   const jour = [], venir = [];
   for (const t of taches.values()) {
     if (t.retrait) continue;
