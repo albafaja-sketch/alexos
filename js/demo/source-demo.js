@@ -39,6 +39,10 @@ export function sourceDemo(cle, scenario, horloge) {
         const r = j.rubriques || {};
         for (const x of r.travail?.agents || []) for (const [k, v] of Object.entries(x.actions)) if (v === id) delete x.actions[k];
         for (const x of (r.cnam?.matieres || []).flatMap(m => m.themes)) if (x.tache === id) delete x.tache;
+        for (const x of [...(r.maison ? [...r.maison.entretien, ...r.maison.appareils, ...r.maison.pieces] : []), ...(r.animaux?.fiches || [])]) if (x.taches) x.taches = x.taches.filter(k => k !== id);
+        for (const x of [...(r.animaux?.fiches || []).flatMap(f => f.echeances), ...(r.photo?.semaines || []), ...(r.administratif?.demarches || [])]) if (x.tache === id) delete x.tache;
+        if (r.maison?.prochaine === id) delete r.maison.prochaine;
+        if (r.photo?.ateliers) r.photo.ateliers = r.photo.ateliers.filter(a => a.tache !== id);
         if (r.agenda) r.agenda.evenements = r.agenda.evenements.filter(e => e.tache !== id);
       };
       const appliquer = a => {

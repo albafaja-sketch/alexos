@@ -49,7 +49,7 @@ function exercice(e, k) {
 function etapes(liste, k) {
   return h("ol", { class: "deroule" }, liste.map((e, i) => {
     const ici = k + "." + i;
-    if (e.tours) return h("li", { class: "tours" }, h("p", { class: "nom-tours" }, e.tours + (e.tours > 1 ? " tours" : " tour")), etapes(e.etapes, ici));
+    if (e.tours) return h("li", { class: "tours" }, h("p", { class: "nom-tours" }, (e.genre ? majuscule(e.genre) + " · " : "") + e.tours + (e.tours > 1 ? " tours" : " tour")), etapes(e.etapes, ici));
     if (e.genre === "exercice") return exercice(e, ici);
     return h("li", { class: "etape" }, h("span", {}, majuscule(detailEtape(e).libelle)), h("span", { class: "fin" }, fin(e)));
   }));

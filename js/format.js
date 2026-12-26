@@ -2,6 +2,7 @@
    Rien d'illisible n'arrive à l'écran, rien n'est inventé, et chaque mise à l'écart produit une alerte. */
 import { NON_VERIFIE, dateValide, heureValide, instantValide } from "./dates.js";
 
+import { codeAgent } from "./travail.js";
 import { lireRubriques } from "./sections.js";
 
 export const DOMAINES = ["agenda", "travail", "cnam", "sport", "cuisine", "maison", "animaux", "administratif", "finances", "photo", "à classer"];
@@ -51,6 +52,7 @@ function lireRecette(x) {
 function lireElement(x) {
   const r = commun(x);
   if (!r) return null;
+  if (r.domaine === "travail" && "agent" in x) r.agent = typeof x.agent === "string" && x.agent.trim() ? x.agent : typeof x.agent === "number" ? String(x.agent) : "Code illisible";
   if (heureValide(x.heure)) r.heure = x.heure;
   if (dateValide(x.echeance)) r.echeance = x.echeance;
   if (entier(x.total) || x.total === NON_VERIFIE) r.total = x.total;
@@ -120,6 +122,17 @@ export function lireJournee(brut, nom) {
   if (!instantValide(x.publie_le)) alertes.push("L’heure de publication est illisible.");
 
   const rubriques = lireRubriques(x.rubriques, [...elements, ...a_venir], objectifs, alertes, sources);
+  const fiches = rubriques.travail?.agents || [];
+  const liens = new Map(fiches.flatMap(a => Object.values(a.actions).map(id => [id, a.code])));
+  for (const t of [...elements, ...a_venir]) {
+    const code = liens.get(t.id);
+    if (t.agent !== undefined) {
+      if (!codeAgent(t.agent)) alertes.push("113 : code d’agent illisible.");
+      else if (!fiches.some(a => a.code === t.agent)) alertes.push("113 : agent sans fiche.");
+      if (code && code !== t.agent) alertes.push("113 : codes différents, celui de la fiche est conservé.");
+    }
+    if (code) t.agent = code;
+  }
   const garmin = new Map((rubriques.sport?.seances ?? []).map(s => [s.tache, s]));
   for (const t of [...elements, ...a_venir]) {
     const s = garmin.get(t.id);

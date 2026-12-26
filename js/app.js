@@ -14,8 +14,13 @@ import { vueCnam } from "./vue-cnam.js";
 import { vueTravail } from "./vue-travail.js";
 import { vueCuisine } from "./vue-cuisine.js";
 import { vueSport } from "./vue-sport.js";
+import { vueAnimaux } from "./vue-animaux.js";
+import { vueMaison } from "./vue-maison.js";
+import { vuePhoto } from "./vue-photo.js";
+import { vueAdministratif } from "./vue-administratif.js";
 
-const VUES = { aujourdhui: vueAujourdhui, agenda: vueAgenda, cnam: vueCnam, travail: vueTravail, cuisine: vueCuisine, sport: vueSport };
+const VUES = { aujourdhui: vueAujourdhui, agenda: vueAgenda, cnam: vueCnam, travail: vueTravail, cuisine: vueCuisine, sport: vueSport,
+  animaux: vueAnimaux, maison: vueMaison, photo: vuePhoto, administratif: vueAdministratif };
 
 /* Décisions finales déjà connues : inutile de les rechercher. */
 const FINALES = new Set(["appliqué", "annulé"]), GENRES = new Set(["hors-ligne", "accès", "introuvable", "écriture", "limite", "occupé"]);
@@ -100,6 +105,15 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
       if (etat.connexion === "erreur") console.warn("Lecture impossible :", e.message);
       return;
     } finally { etat.premiere = false; calculer(); rendre(true); }
+    if (etat.derniere && etat.journees[0] === etat.derniere && !etat.illisible && !m.alertes.length &&
+        etat.derniere.date >= plusJours(m.aujourdhui, -7) && etat.derniere.date <= m.aujourdhui &&
+        annuaire && identites?.libelles?.size) {
+      try {
+        // Une coche peut aussi viser une tâche absente du plan reçu.
+        const coches = classees.filter(c => c.action.type === "cocher");
+        await annuaire.purger(m.vue.taches, m.aujourdhui, coches);
+      } catch { dire("Nettoyage des libellés impossible."); }
+    }
     /* On dépose toujours après une lecture réussie : rien de déjà traité ne repart. */
     const vu = etat.derniere && etat.derniere.publie_le;
     // Un ajout et les gestes qui en dépendent doivent arriver dans cet ordre.
@@ -152,9 +166,9 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
     if (Object.values(complements).some(ressembleACle)) { dire("Ce texte contient une clé GitHub : rien n’a été gardé."); return; }
     if ((type === "noter" || type === "ajouter") && !identites) { dire("Annuaire illisible. Saisie bloquée."); return; }
     if (dejaEnAttente(classees, { type, cible, complements })) { dire("C’est déjà gardé pour Lou."); return; }
-    try { a = garder(type, cible || nouvelId(), complements, accord); } catch (e) { dire(e.message + "."); return; }
+    try { a = garder(type, cible || nouvelId(), complements, accord); } catch (e) { dire(e.message.replace(/\.$/, "") + "."); return; }
     if (!a) return;
-    if (ancienne && !coffre.marquerEnvoi(ancienne.id, "annulé-local")) {
+    if (ancienne && !coffre.annulerBlocage(ancienne.id)) {
       dire("Correction gardée. L’ancienne action reste à annuler.");
       calculer(); rendre(); return true;
     }
@@ -170,9 +184,7 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
     const liees = a.type === "ajouter" && c && enCours(c)
       ? classees.filter(x => enCours(x) && x.action.cible === a.cible && x.action.id !== a.id && x.action.type !== "annuler").map(x => x.action) : [];
     if (c?.bloque) {
-      for (const x of [...liees, a]) {
-        if (!coffre.marquerEnvoi(x.id, "annulé-local")) { dire("Annulation impossible. Action conservée."); return; }
-      }
+      if (!coffre.annulerBlocage(a.id)) { dire("Annulation impossible. Action conservée."); return; }
       calculer(); rendre(); dire("Annulé sur cet appareil."); return;
     }
     for (const x of [...liees, a]) if (!dejaEnAttente(classees, { type: "annuler", cible: x.id }) && !garder("annuler", x.id)) return;
@@ -244,11 +256,18 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
   }
   const rafraichir = () => { calculer(); rendre(); };
 
-  annuaire?.suivre(liste => {
+  let revision = 0;
+  async function actualiserAnnuaire(liste) {
+    const demande = ++revision;
     identites = liste;
+    if (!liste) {
+      const lue = await annuaire.lire().catch(() => null);
+      if (demande !== revision) return;
+      identites = lue;
+    }
     rafraichir();
-    if (!liste) annuaire.lire().then(l => { identites = l; rafraichir(); }).catch(() => {});
-  });
+  }
+  annuaire?.suivre(actualiserAnnuaire);
   preparerFenetre();
   history.scrollRestoration = "manual";
   arriver();
@@ -261,7 +280,12 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
   ecran.addEventListener("change", rendre);
   addEventListener("online", () => actualiser());
   addEventListener("storage", ev => { if (coffre.concerne(ev.key)) rafraichir(); });
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { rafraichir(); actualiser(); } });
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible") return;
+    if (annuaire) await actualiserAnnuaire(null);
+    else rafraichir();
+    actualiser();
+  });
   /* Minuit et l'heure du départ passent aussi quand la page reste ouverte. */
   setInterval(() => { if (document.visibilityState === "visible" && jourParis(horloge()) !== m.aujourdhui) rafraichir(); }, 20000);
   setInterval(() => { if (document.visibilityState === "visible" && !$("fenetre").open) actualiser(); }, 300000);

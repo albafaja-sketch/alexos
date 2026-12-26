@@ -10,13 +10,28 @@ export function actionsEnReste(stockage = globalThis.localStorage) {
 
 export function ouvrirCoffre(espace, stockage = globalThis.localStorage) {
   const base = `alexos.v3.${espace}.`, ACTION = base + "action.", ENVOI = base + "envoi.", COPIE = base + "copie";
-  const cles = prefixe => {
+  const cles = (prefixe, strict = false) => {
     const r = [];
-    try { for (let i = 0; i < stockage.length; i++) { const k = stockage.key(i); if (k.startsWith(prefixe)) r.push(k); } } catch { /* stockage indisponible */ }
+    try { for (let i = 0; i < stockage.length; i++) { const k = stockage.key(i); if (k.startsWith(prefixe)) r.push(k); } } catch (e) { if (strict) throw e; }
     return r;
   };
   const lire = k => { try { return stockage.getItem(k); } catch { return null; } };
+  function nettoyerAnnulation(id) {
+    if (lire(ENVOI + id) !== "annulé-local|") return;
+    const action = lireAction(lire(ACTION + id), id);
+    if (!["ajouter", "noter"].includes(action?.type)) return;
+    stockage.removeItem(base + "accord." + id);
+    stockage.removeItem(ACTION + id);
+  }
+  for (const k of cles(ENVOI)) {
+    try { nettoyerAnnulation(k.slice(ENVOI.length)); } catch { /* Réessayer à la prochaine ouverture. */ }
+  }
   return {
+    annulerBlocage(id) {
+      if (!lire(ENVOI + id)?.startsWith("bloque|") || !this.marquerEnvoi(id, "annulé-local")) return false;
+      try { nettoyerAnnulation(id); } catch { /* Le marqueur empêche tout nouvel envoi. */ }
+      return true;
+    },
     utilisable() { try { stockage.setItem(base + "essai", "1"); stockage.removeItem(base + "essai"); return true; } catch { return false; } },
     /* Rend true seulement si l'action est relue telle quelle : c'est la condition de tout affichage. */
     accord(id) { try { return JSON.parse(lire(base + "accord." + id)); } catch { return null; } },
@@ -52,7 +67,7 @@ export function ouvrirCoffre(espace, stockage = globalThis.localStorage) {
     },
     garderCopie(copie) { try { stockage.setItem(COPIE, JSON.stringify(copie)); return true; } catch { return false; } },
     copie() { try { return JSON.parse(lire(COPIE)); } catch { return null; } },
-    effacer() { for (const k of cles(base)) try { stockage.removeItem(k); } catch { /* stockage indisponible */ } },
+    effacer() { for (const k of cles(base, true)) stockage.removeItem(k); },
     concerne: cle => cle === null || cle.startsWith(base)
   };
 }

@@ -4,9 +4,9 @@ import { courte, dateFr, jourDe, NON_VERIFIE } from "./dates.js";
 import { gestes } from "./format.js";
 import { agent113, codeAgent, servicesAVenir } from "./travail.js";
 import { couvert, NON_RECU } from "./periodes.js";
-import { ACTIONS, libelleAgent, validerAnnuaire } from "./identites.js";
+import { ACTIONS, titreLocal, libelleAgent, validerAnnuaire } from "./identites.js";
 import { champ, dire, fenetreDetail, fenetreDire, fermer, formulaire, garderVivante, intro, ouvrir, second, valider } from "./fenetres.js";
-import { depliant, enAttente, etatDe, ligne, marque, notesDe, pied } from "./affichage.js";
+import { depliant, repli, enAttente, etatDe, ligne, marque, notesDe, pied } from "./affichage.js";
 import { entete, lienSuite, manque, plageFr, plat, segment } from "./vue-commun.js";
 
 const TYPES = Object.keys(ACTIONS);
@@ -40,7 +40,7 @@ function aFaire(ctx, r) {
     const a = liens.get(t.id);
     /* Un plan ancien ne rajeunit pas l’échéance : elle se lit depuis aujourd’hui. */
     const ref = vue.ref > ctx.m.aujourdhui ? vue.ref : ctx.m.aujourdhui;
-    return ligne(ctx, t, t.echeance ? "echeances" : "libres", a ? { ref, titre: ACTIONS[a.type] + ", " + nom(ctx, a.code), plus: [["Agent", nom(ctx, a.code)]] } : { ref });
+    return ligne(ctx, t, t.echeance ? "echeances" : "libres", a ? { ref, plus: [["Agent", nom(ctx, a.code)]] } : { ref });
   };
   const reste = l.slice(TETE);
   return h("section", {}, h("h2", { id: "journee", tabindex: "-1" }, "À faire maintenant"),
@@ -51,9 +51,9 @@ function aFaire(ctx, r) {
 
 /* ---------- Agents ---------- */
 const court = d => dateFr(d, { day: "numeric", month: "short" });
-function etatAction(ctx, t) {
-  const attente = enAttente(t);
-  const texte = t.statut === "fait" ? "Fait" : t.statut === "non fait" ? "Pas fait" : t.statut === "partiel" ? "En partie"
+function etatAction(ctx, t, avecDate) {
+  const attente = enAttente(t), reel = avecDate && t.reel.map(s => s.date).sort().pop();
+  const texte = t.statut === "fait" ? "Fait" + (reel ? " le " + dateFr(reel, { day: "numeric", month: "long", ...(reel.slice(0, 4) !== ctx.m.aujourdhui.slice(0, 4) && { year: "numeric" }) }) : "") : t.statut === "non fait" ? "Pas fait" : t.statut === "partiel" ? "En partie"
     : t.statut === "à replacer" ? "À replacer" : t.statut === NON_VERIFIE ? "Non vérifié"
       : t.report ? "Le " + court(t.date) : t.echeance ? (t.echeance < ctx.m.aujourdhui ? "Échu le " : "Avant le ") + court(t.echeance) : "Prévu";
   return [h("span", {}, texte), attente && h("span", { class: "attente" }, t.report ? "Reporté" : "En attente")];
@@ -79,11 +79,17 @@ function carteAgent(ctx, r, a) {
     typeof etat === "string" ? h("p", { class: "discret" }, "Suivi " + etat + " pour cette année.")
       : h("ul", { class: "actions-agent" }, TYPES.map(k => cellule(ctx, code, k, etat.actions[k]))));
 }
+function codesAgents(ctx, r) {
+  const codes = new Set(r?.agents.map(a => a.code));
+  for (const t of ctx.m.vue.taches.values()) if (codeAgent(t.agent)) codes.add(t.agent);
+  return codes;
+}
 function agents(ctx, r) {
-  const date = dateReleve(ctx, r), codes = [...new Set(r.agents.map(a => a.code))];
+  const date = dateReleve(ctx, r), codes = [...codesAgents(ctx, r)];
   const tous = codes.map(code => ({ code, etat: agent113(r, code, date, ctx.m.vue), services: servicesAVenir(r, code, ctx.m.maintenant), nom: nom(ctx, code) }))
     .sort((a, b) => a.nom.localeCompare(b.nom, "fr", { numeric: true }));
-  const retenus = filtre === "reste" ? tous.filter(resteAFaire) : tous;
+  const ouverts = new Set([...ctx.m.vue.taches.values()].filter(t => t.statut !== "fait").map(t => t.agent));
+  const retenus = filtre === "reste" ? tous.filter(a => resteAFaire(a) || ouverts.has(a.code)) : tous;
   const cles = new Map(retenus.map(a => [a.code, " " + simple(a.nom + " " + a.code)]));
   const liste = h("ul", { class: "agents" }, retenus.map(a => carteAgent(ctx, r, a))), compte = h("p", { class: "discret compte", role: "status" });
   const rien = h("p", { class: "rien" });
@@ -108,12 +114,12 @@ function agents(ctx, r) {
 /* ---------- Fiche ---------- */
 function fenetreAgent(ctx, code) {
   const dessiner = () => {
-    const r = ctx.m.journee?.rubriques.travail;
-    if (!r) return fermer();
+    const r = ctx.m.journee?.rubriques.travail || { agents: [], sources: [] };
     const etat = agent113(r, code, dateReleve(ctx, r), ctx.m.vue), services = servicesAVenir(r, code, ctx.m.maintenant), n = nom(ctx, code);
     const connues = typeof etat === "object" ? TYPES.map(k => [k, etat.actions[k]]) : [], premiere = connues.find(([, t]) => t !== NON_VERIFIE);
     const dates = r.agents.filter(a => a.code === code).flatMap(a => Object.entries(a.echeances || {}));
-    const sansDate = connues.filter(([k, t]) => t !== NON_VERIFIE || !dates.some(([type]) => type === k));
+    const supplement = [...ctx.m.vue.taches.values()].filter(t => t.agent === code && !connues.some(([, x]) => x.id === t.id));
+    const sansDate = [...supplement.map(t => ["tache-" + t.id, t]), ...connues.filter(([k, t]) => t !== NON_VERIFIE || !dates.some(([type]) => type === k))];
     ouvrir(n, n !== code && intro("Code " + code),
       h("p", { class: "intro attente", role: "status", "data-avis": true }),
       typeof etat === "string" && intro("Suivi " + etat + " pour cette année."),
@@ -121,7 +127,7 @@ function fenetreAgent(ctx, code) {
         ? h("li", {}, h("span", { class: "point info", "aria-hidden": "true" }), h("span", { class: "texte" }, h("strong", {}, ACTIONS[k]), h("small", {}, "Non vérifié")))
         : h("li", { class: t.statut === "fait" ? "fait" : "" }, caseAction(ctx, t, "f-" + k + " fenetre-titre", "case-" + k),
           h("button", { type: "button", class: "texte", "data-fk": "fiche-" + k, "aria-haspopup": "dialog", onclick: () => fenetreDetail(ctx, t, [["Agent", nom(ctx, code)]]) },
-            h("strong", { id: "f-" + k }, ACTIONS[k]), h("small", {}, etatAction(ctx, t).flatMap((x, i) => i && x ? [" · ", x] : [x]))),
+            h("strong", { id: "f-" + k }, titreLocal(ctx, t)), h("small", {}, etatAction(ctx, t, true).flatMap((x, i) => i && x ? [" · ", x] : [x]))),
           h("span", { class: "vers", "aria-hidden": "true" }, ic("chevron")), notesDe(ctx, t)))),
       dates.length > 0 && h("h3", { class: "sous-titre" }, "Échéances sans tâche"),
       dates.length > 0 && h("ul", { class: "services" }, dates.sort((a, b) => a[1].localeCompare(b[1])).map(([k, d]) =>
@@ -137,8 +143,8 @@ function fenetreAgent(ctx, code) {
 /* ---------- Annuaire ---------- */
 const PROMESSE = "Ces noms restent sur cet appareil. Ils ne sont jamais envoyés : dans tes notes et tes ajouts, un code les remplace.";
 const ECHEC = "Rien n’a été enregistré. Vérifie le fichier, ou l’espace libre de cet appareil.";
-async function garder(ctx, liste, place, message) {
-  try { liste.length ? await ctx.annuaire.enregistrer(liste) : await ctx.annuaire.effacer(); fermer(); dire(message); }
+async function garder(ctx, liste, place, message, avant) {
+  try { await ctx.annuaire.enregistrer(liste, avant); fermer(); dire(message); }
   catch { place.textContent = ECHEC; }
 }
 function fenetrePersonne(ctx, code, existe) {
@@ -151,36 +157,46 @@ function fenetrePersonne(ctx, code, existe) {
     if (!codeAgent(p.code)) { place.textContent = "Le code commence par A, suivi de 2 à 4 chiffres, comme A07."; c.focus(); return; }
     if (autres.some(a => a.code === p.code)) { place.textContent = "Le code " + p.code + " est déjà dans l’annuaire."; c.focus(); return; }
     try { validerAnnuaire([p]); } catch { place.textContent = "Prénom et nom : lettres, espaces, traits d’union et apostrophes seulement. Matricule : lettres, chiffres, espaces et tirets."; return; }
-    garder(ctx, [...autres, p].sort((a, b) => a.code.localeCompare(b.code, "fr", { numeric: true })), place, x ? "Annuaire modifié." : "Ajouté à l’annuaire.");
+    garder(ctx, [...autres, p].sort((a, b) => a.code.localeCompare(b.code, "fr", { numeric: true })), place, x ? "Annuaire modifié." : "Ajouté à l’annuaire.", liste);
   }, champ("Code", c), champ("Prénom", prenom), champ("Nom", nomFamille), champ("Matricule, facultatif", matricule), place,
-  h("div", { class: "valider" }, valider("Enregistrer").firstChild, x && second("Effacer cette personne", () => garder(ctx, autres, place, "Personne effacée de l’annuaire.")))));
+  h("div", { class: "valider" }, valider("Enregistrer").firstChild, x && second("Effacer cette personne", () => garder(ctx, autres, place, "Personne effacée de l’annuaire.", liste)))));
 }
 function fenetreEffacer(ctx) {
+  const avant = ctx.identites;
   const place = h("p", { class: "intro attente", role: "status" });
   ouvrir("Effacer tout l’annuaire ?", intro("Les noms disparaîtront de cet appareil, sans copie. Les agents s’afficheront par leur code."), place,
-    h("div", { class: "valider" }, h("button", { type: "button", class: "bouton", onclick: () => garder(ctx, [], place, "Annuaire effacé.") }, "Effacer l’annuaire"), second("Garder", fermer)));
+    h("div", { class: "valider" }, h("button", { type: "button", class: "bouton", onclick: () => garder(ctx, [], place, "Annuaire effacé.", avant) }, "Effacer l’annuaire"), second("Garder", fermer)));
 }
 function fenetreImporter(ctx) {
-  const place = h("p", { class: "intro attente", role: "status" }), fichier = h("input", { type: "file", accept: ".json,application/json", required: true, "data-debut": true }), n = ctx.identites?.length;
-  ouvrir("Importer un fichier", intro(PROMESSE), n > 0 && h("p", { class: "intro alerte" }, "Le fichier remplacera les " + n + " noms déjà présents."),
-    formulaire(async () => {
-      if (!fichier.files[0]) return;
-      try { await ctx.annuaire.importer(fichier.files[0]); fermer(); dire("Annuaire importé."); }
-      catch { place.textContent = ECHEC; }
-    }, champ("Fichier JSON", fichier), place, valider(n ? "Remplacer l’annuaire" : "Importer")),
+  const place = h("p", { class: "intro attente", role: "status" }), fichier = h("input", { type: "file", accept: ".json,application/json", required: true, "data-debut": true });
+  async function importer(documentPrive, revision) {
+    try {
+      const accepter = (bilan, version) => {
+        if (revision !== undefined) return true;
+        // La confirmation se fait hors verrou. Une modification entre-temps invalide le bilan.
+        if (place.closest("dialog")?.open) ouvrir("Confirmer l’import", intro(bilan), place,
+          h("div", { class: "valider" }, h("button", { type: "button", class: "bouton", onclick: () => importer(documentPrive, version) }, "Confirmer"),
+            second("Annuler", fermer)));
+        return false;
+      };
+      if (await ctx.annuaire.importer(documentPrive, accepter, revision)) { fermer(); dire("Import terminé."); }
+    } catch { place.textContent = ECHEC; }
+  }
+  ouvrir("Importer un fichier", intro("Choisis prive-113.json ou un ancien annuaire. Les libellés absents du fichier restent sur cet appareil."),
+    formulaire(() => fichier.files[0] && importer(fichier.files[0]), champ("Fichier JSON", fichier), place, valider("Importer")),
     h("details", { class: "aide" }, h("summary", {}, h("span", {}, "Format attendu"), h("span", {}), ic("chevron")),
-      intro("Une liste de personnes, matricule facultatif. Exemple inventé :"), h("pre", {}, "[\n  {\n    \"code\": \"A07\",\n    \"prenom\": \"Zélie\",\n    \"nom\": \"Bellenuée\",\n    \"matricule\": \"XX8106\"\n  }\n]")));
+      intro("Format 1 avec genere_le, annuaire ou libelles, ou les deux. Ancien tableau accepté, exemple inventé :"), h("pre", {}, "[\n  {\n    \"code\": \"A07\",\n    \"prenom\": \"Zélie\",\n    \"nom\": \"Bellenuée\",\n    \"matricule\": \"XX8106\"\n  }\n]")));
 }
 function vueAnnuaire(ctx) {
   const l = ctx.identites, connus = new Set((l || []).map(a => a.code));
-  const sans = [...new Set((ctx.m.journee?.rubriques.travail?.agents || []).map(a => a.code))].filter(c => !connus.has(c)).sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
+  const sans = [...codesAgents(ctx, ctx.m.journee?.rubriques.travail)].filter(c => !connus.has(c)).sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
   const bouton = (texte, fk, action, classe = "bouton second") => h("button", { type: "button", class: classe, "aria-haspopup": "dialog", "data-fk": fk, onclick: action }, texte);
   const rang = (code, contenu, existe) => h("li", {}, h("button", { type: "button", "aria-haspopup": "dialog", "data-fk": "personne-" + code, onclick: () => fenetrePersonne(ctx, code, existe) }, h("span", { class: "code" }, code), h("span", {}, contenu), ic("chevron")));
   return h("div", { class: "annuaire" }, plat(h("p", { class: "retour" }, h("a", { href: "#travail", "data-fk": "retour-113" }, ic("chevron"), "113")),
     entete(ctx, "Annuaire de cet appareil", PROMESSE),
-    !l && h("p", { class: "rien message" }, "L’annuaire de cet appareil est illisible. Importe-le de nouveau, ou efface-le. En attendant, aucune note ne peut partir."),
+    !l && h("p", { class: "rien message" }, "Données privées illisibles. Aucune note ne peut partir. Pour repartir sans copie, utilise « Déconnecter et tout effacer »."),
     l?.length === 0 && h("p", { class: "rien message" }, "L’annuaire est vide : les agents s’affichent par leur code, et aucun nom ne serait reconnu dans une note. Écris seulement les codes."),
-    h("div", { class: "valider" }, bouton("Importer un fichier", "annuaire-importer", () => fenetreImporter(ctx), l?.length ? "bouton second" : "bouton"), l && bouton("Ajouter", "annuaire-ajouter", () => fenetrePersonne(ctx, "", false)), l?.length !== 0 && bouton("Tout effacer", "annuaire-effacer", () => fenetreEffacer(ctx))),
+    h("div", { class: "valider" }, bouton("Importer un fichier", "annuaire-importer", () => fenetreImporter(ctx), l?.length ? "bouton second" : "bouton"), l && bouton("Ajouter", "annuaire-ajouter", () => fenetrePersonne(ctx, "", false)), !!l?.length && bouton("Effacer l’annuaire", "annuaire-effacer", () => fenetreEffacer(ctx))),
     l && sans.length > 0 && h("section", {}, h("h2", {}, "Codes sans nom"), h("ul", { class: "rangs personnes" }, sans.map(c => rang(c, "Donner un nom", false)))),
     l?.length > 0 && h("section", {}, h("h2", {}, l.length > 1 ? l.length + " personnes" : "Une personne"), h("ul", { class: "rangs personnes" }, l.map(a => rang(a.code, a.prenom + " " + a.nom, true))))));
 }
@@ -189,9 +205,14 @@ function vueAnnuaire(ctx) {
 export function vueTravail(ctx, [page] = []) {
   if (page === "annuaire" && ctx.annuaire) return vueAnnuaire(ctx);
   const r = ctx.m.journee?.rubriques.travail, absent = manque(ctx, "travail", "Les tâches 113 du plan restent là."), l = ctx.identites;
+  const codes = codesAgents(ctx, r);
+  const faits = [...(ctx.m.vue.historique || [])].map(id => ctx.m.vue.taches.get(id)).filter(t => !codes.has(t.agent));
   return h("div", { class: "travail" }, plat(entete(ctx, "113"), absent,
     ctx.annuaire && l?.length === 0 && h("p", { class: "rien message" }, "L’annuaire de cet appareil est vide. Dans une note, écris seulement le code d’un agent : un nom ne serait pas reconnu."),
     ctx.annuaire && !l && h("p", { class: "rien message" }, "L’annuaire de cet appareil est illisible. Aucune note ne peut partir avant sa remise en état."),
-    !ctx.m.premiere && aFaire(ctx, r), r && agents(ctx, r),
+    !ctx.m.premiere && aFaire(ctx, r), (r || codes.size) && agents(ctx, r || { agents: [], sources: [] }),
+    faits.length > 0 && repli("deja-fait", "Déjà fait", faits.length, h("ul", { class: "rangs" }, faits.map(t =>
+      h("li", {}, h("button", { type: "button", class: "ouvrir", "data-fk": "historique-" + t.id, onclick: () => fenetreDetail(ctx, t) },
+        h("strong", {}, titreLocal(ctx, t)), " · ", h("small", {}, etatAction(ctx, t, true))))))),
     ctx.annuaire && h("div", { class: "carte lien-annuaire" }, lienSuite("#travail/annuaire", "Annuaire de cet appareil", "annuaire")), pied(ctx, r?.sources)));
 }

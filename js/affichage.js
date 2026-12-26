@@ -39,9 +39,9 @@ export function marque(ctx, t, g) {
 }
 export const notesDe = (ctx, t) => (ctx.m.vue.notes.get(t.id) || []).map(a => h("div", { class: "note" },
   h("span", {}, "« " + a.texte + " » ", h("span", { class: "attente" }, etatDe(ctx, a))), boutonAnnuler(ctx, a, "Annuler la note")));
-/* titre et plus : libellé et faits locaux d’une rubrique, toujours en nœuds texte. */
-export function ligne(ctx, t, genre, { titre = titreLocal(ctx, t), conflit = false, plus = [], ref = ctx.m.vue.ref } = {}) {
-  const g = gestes(t), attente = enAttente(t), infos = [];
+/* titre, plus et precisions : libellé, faits et repères locaux d’une rubrique, toujours en nœuds texte. chezSoi : le nom de la rubrique est déjà celui de l’écran. */
+export function ligne(ctx, t, genre, { titre = titreLocal(ctx, t), conflit = false, plus = [], precisions = [], chezSoi = false, ref = ctx.m.vue.ref } = {}) {
+  const g = gestes(t), attente = enAttente(t), infos = [...precisions];
   if (genre === "fil" && t.minutes) infos.push(duree(t.minutes));
   if (genre === "echeances") infos.push(t.total !== undefined ? "Total seul" : limite(t, ref));
   if (t.lieu) infos.push(t.lieu);
@@ -60,7 +60,7 @@ export function ligne(ctx, t, genre, { titre = titreLocal(ctx, t), conflit = fal
     marque(ctx, t, g),
     h("button", { type: "button", class: "sujet", "data-fk": "sujet-" + t.id, "aria-haspopup": "dialog", onclick: () => fenetreDetail(ctx, t, plus) },
       h("strong", {}, t.total !== undefined ? titre + " : " + t.total : titre),
-      h("small", {}, h("span", { class: "tag d-" + (t.domaine === "à classer" ? "autre" : t.domaine) }, nomDomaine(t.domaine)),
+      h("small", {}, !chezSoi && h("span", { class: "tag d-" + (t.domaine === "à classer" ? "autre" : t.domaine) }, nomDomaine(t.domaine)),
         conflit && h("span", { class: "tag statut" }, "Conflit"),
         statut && h("span", { class: "tag statut" }, statut), infos.length > 0 && h("span", {}, infos.join(" · "))),
       attente && h("small", { class: "attente" }, (t.inverse ? "Annulation : " : "") + etatDe(ctx, attente))),

@@ -138,7 +138,7 @@ function alertes(ctx, j) {
 
 /* Prochain départ, ou prochain rendez-vous, d’après l’heure qu’il est. */
 function ensuite(ctx, j) {
-  const { maintenant } = ctx.m, l = j.evenements.filter(e => !e.annule && !e.informatif && !e.entiere && e.a > maintenant && ctx.m.vue.taches.get(e.tache)?.statut !== "fait")
+  const { maintenant } = ctx.m, l = j.evenements.filter(e => !e.annule && !e.informatif && !e.clos && !e.entiere && e.a > maintenant && ctx.m.vue.taches.get(e.tache)?.statut !== "fait")
     .sort((x, y) => Math.min(x.a, x.sortie) - Math.min(y.a, y.sortie));
   const e = l[0];
   if (!e) return null;

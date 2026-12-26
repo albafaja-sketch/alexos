@@ -4,7 +4,7 @@
      envoyée      déposée, aucune décision de Lou dans tout l'historique
      à vérifier   historique lu en partie : ni rejouée, ni superposée
      appliqué, annulé, à décider    décision de Lou */
-import { NON_VERIFIE, dateValide, instantParis, jourDe, plusJours } from "./dates.js";
+import { NON_VERIFIE, dateValide, instantParis, instantValide, jourDe, plusJours } from "./dates.js";
 
 const EN_COURS = new Set(["à envoyer", "envoyée"]);
 export const enCours = c => EN_COURS.has(c.etat);
@@ -101,6 +101,14 @@ export function dateAnterieure(report, classees, journees, annulee) {
   return report.base === NON_VERIFIE ? jourDe(report.lu_le) : jourDe(report.base);
 }
 
+/* Seul filtre des tâches 113 déjà faites, partagé par toutes les vues à travers jour et venir.
+   Une tâche faite reste visible si son réel est du jour affiché, ou si elle a été cochée dans l’application aujourd’hui,
+   avant comme après traitement. Sinon elle ne vit plus que dans la fiche de l’agent. */
+export function dejaFaite113(t, { ref, aujourdhui, classees, annulee }) {
+  if (t.domaine !== "travail" || t.statut !== "fait" || t.reel.some(s => s.date === ref)) return false;
+  return !classees.some(({ action: a, etat }) => a.type === "cocher" && a.cible === t.id && etat !== "annulé" && (!instantValide(a.lu_le) || jourDe(a.lu_le) === aujourdhui) && !annulee(a.id));
+}
+
 /* Superpose les seules actions en attente à la publication de Lou.
    journee peut être null. Rien de ce qui est reçu n'est modifié. */
 export function superposer({ journee, journees = [], classees, aujourdhui }) {
@@ -157,13 +165,13 @@ export function superposer({ journee, journees = [], classees, aujourdhui }) {
     if (s.realise) t.statut = "fait";
     else if (s.date < aujourdhui && t.statut !== "fait") t.statut = NON_VERIFIE;
   }
-  const jour = [], venir = [];
+  const jour = [], venir = [], historique = [];
   for (const t of taches.values()) {
     if (t.retrait) continue;
     /* Échue, jamais antidatée : la tâche est montrée « à replacer ». */
     const bouge = t.report || t.inverse || t.ajout;
     if (bouge && t.statut !== "fait" && t.date < (t.date > ref ? aujourdhui : ref)) t.statut = "à replacer";
-    (t.date > ref ? venir : jour).push(t);
+    (dejaFaite113(t, { ref, aujourdhui, classees, annulee }) ? historique : t.date > ref ? venir : jour).push(t);
   }
   venir.sort((a, b) => (a.date + (a.heure || "99")).localeCompare(b.date + (b.heure || "99")));
 
@@ -173,7 +181,7 @@ export function superposer({ journee, journees = [], classees, aujourdhui }) {
   /* Une action et son annulation, toutes deux en attente, ne changent rien : elles partent mais ne s'affichent pas. */
   const visible = c => !annulee(c.action.id) && !(c.action.type === "annuler" && parId.has(c.action.cible) && enCours(parId.get(c.action.cible)));
   return {
-    aujourdhui, jour, venir, taches: new Map([...jour, ...venir].map(t => [t.id, t])), notes, titres, parId, ref,
+    aujourdhui, jour, venir, historique: new Set(historique.map(t => t.id)), taches: new Map([...jour, ...venir, ...historique].map(t => [t.id, t])), notes, titres, parId, ref,
     attente: classees.filter(c => (enCours(c) || c.etat === "à vérifier") && visible(c)),
     decider: classees.filter(c => c.etat === "à décider" && !annulee(c.action.id)),
     traites: classees.filter(c => (c.etat === "appliqué" || c.etat === "annulé") && c.action.type !== "annuler" && c.date && c.date >= plusJours(ref, -7) && !annuleeEnCours(c, classees, annulee))

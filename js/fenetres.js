@@ -227,6 +227,7 @@ export function fenetreDetail(ctx, t, plus = []) {
     t.recette && g.cocher && intro("Cocher confirme cette préparation : Lou ajustera les stocks. Dis-lui si tu as changé un ingrédient."),
     t.recette && blocRecette(t), faits(p),
     h("div", { class: "valider" },
+      t.domaine === "travail" && ctx.annuaire && ctx.identites && second("Libellé privé", () => fenetreLibelle(ctx, t)),
       g.cocher && second("Fait", () => { fermer(); ctx.cocher(t); }),
       g.reporter && second("Reporter", () => fenetreReporter(ctx, t)),
       second("Dire à Lou", () => fenetreDire(ctx, t.id)),
@@ -235,3 +236,19 @@ export function fenetreDetail(ctx, t, plus = []) {
 }
 export const fenetreBilan = (ctx, e) => ouvrir(e.titre, ["partiel", "non fait"].includes(e.statut) && intro("Lou a adapté la suite."),
   faits([...bilan(ctx, e), ["Source", sourceTexte(ctx, e)]]));
+
+function fenetreLibelle(ctx, t) {
+  const avant = ctx.identites.libelles?.get(t.id)?.libelle || "";
+  const saisie = h("input", { type: "text", required: true, maxlength: 80, autocomplete: "off", spellcheck: "false", autocorrect: "off", "data-debut": true, value: avant });
+  const place = h("p", { class: "intro attente", role: "status" });
+  async function garder(texte) {
+    try {
+      await ctx.annuaire.definir(t.id, texte, avant);
+      fermer();
+      dire(texte ? "Libellé enregistré sur cet appareil." : "Libellé effacé.");
+    } catch { place.textContent = "Rien d’enregistré. Vérifie le texte ou rouvre la tâche."; }
+  }
+  ouvrir("Libellé privé", intro("Écris l'action, pas le motif."), formulaire(() => garder(saisie.value),
+    champ("Sur cet appareil, 80 caractères maximum", saisie), place,
+    h("div", { class: "valider" }, valider("Enregistrer").firstChild, avant && second("Effacer le libellé", () => garder(null)))));
+}

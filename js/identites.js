@@ -7,6 +7,7 @@ const mots = s => [...s.matchAll(motif)];
 /* « NoePinargent » et « Brumelac1 » se découpent à la majuscule ou au chiffre. « panne » reste entier. */
 const collage = s => s.replace(invisibles, "").match(/\p{Lu}?[\p{Ll}\p{M}]+|\p{Lu}+(?!\p{Ll})|\p{Lu}|\d+/gu) || [];
 const normal = s => s.normalize("NFKD").replace(invisibles, "").toLowerCase().replace(/\p{M}/gu, "").replaceAll("œ", "oe").replaceAll("æ", "ae");
+export const simplifierLibelle = s => normal(s).replace(/\p{Cf}/gu, "").replace(/\s+/g, " ").trim();
 const morceaux = s => mots(s).map(m => normal(m[0])).filter(Boolean);
 const nomValide = s => typeof s === "string" && s.length <= 80 && /^[\p{L}\p{M} ’'‐‑-]+$/u.test(s) && /\p{L}/u.test(s);
 const invalide = () => new Error("Annuaire invalide. Vérifie le format et les codes.");
@@ -31,11 +32,11 @@ export function libelleAgent(liste, code) {
 export const ACTIONS = { suivi1: "Suivi 1", suivi2: "Suivi 2", eap: "EAP", permis: "Permis", fco: "FCO" };
 export function titreLocal(ctx, t) {
   const id = typeof t === "string" ? t : t.id;
-  for (const agent of ctx.m.journee?.rubriques?.travail?.agents || []) {
-    const type = Object.keys(agent.actions).find(k => agent.actions[k] === id);
-    if (type) return ACTIONS[type] + ", " + libelleAgent(ctx.identites, agent.code);
-  }
-  return typeof t === "string" ? ctx.m.vue.titres.get(t) : t.titre;
+  const ligne = ctx.m.vue?.taches?.get(id) || (typeof t === "object" ? t : null);
+  const titre = ligne?.titre ?? ctx.m.vue.titres.get(id);
+  if (ligne?.domaine !== "travail") return titre;
+  const local = ctx.identites?.libelles?.get(id)?.libelle || titre;
+  return ligne.agent ? local + ", " + libelleAgent(ctx.identites, ligne.agent) : local;
 }
 
 const particules = new Set("de du des la le les van der den da di el al ben saint sainte".split(" "));
@@ -105,6 +106,7 @@ export function remplacerIdentites(texte, liste, choix = []) {
 }
 
 function remplacer(texte, { index, longueur, stricts, fragments, noms, familles }, choix = []) {
+  if (!index.size) return { texte };
   const tokens = mots(texte), cles = tokens.map(m => normal(m[0]));
   let sortie = "", position = 0;
   for (let i = 0; i < tokens.length; i++) {
@@ -152,6 +154,19 @@ export function verifierAction(action, liste, accord) {
   const index = preparerIndex(liste);
   for (const champ of ["texte", "titre"]) {
     const valeur = action[champ];
+    if (valeur && liste.libelles) {
+      const texte = simplifierLibelle(valeur);
+      for (const { libelle } of liste.libelles.values()) {
+        const original = simplifierLibelle(libelle);
+        if (!original) continue;
+        const code = remplacer(libelle, index).texte;
+        for (const cible of [original, code && simplifierLibelle(code)]) {
+          if (!cible) continue;
+          const court = cible.length < 12 || !cible.includes(" ");
+          if (court ? texte === cible : texte.includes(cible)) throw new Error("Un libellé privé figure dans ce texte. Reformule-le.");
+        }
+      }
+    }
     if (valeur && remplacer(valeur, index, accord?.texte === valeur ? accord.choix : []).texte !== valeur) throw new Error("Envoi bloqué. Vérifie les codes de l’action.");
   }
 }

@@ -27,9 +27,10 @@ function lireEntree(e, etat) {
   if (!e || typeof e !== "object" || Array.isArray(e)) return;
   const cles = Object.keys(fins).filter(k => Object.hasOwn(e, k));
   if ("tours" in e || "etapes" in e) {
-    if (!compte(e.tours) || "genre" in e || cles.length) return;
+    if (!compte(e.tours) || ("genre" in e && !genres.includes(e.genre)) || cles.length) return;
     const etapes = lireDeroule(e.etapes, etat);
-    if (etapes.length) return { tours: e.tours, etapes };
+    if (e.genre && !etat.garmin) etat.avis.push("Genre de groupe sans lecture Garmin datée.");
+    if (etapes.length) return { tours: e.tours, etapes, ...(e.genre && etat.garmin && { genre: e.genre }) };
     return;
   }
   const fin = cles[0];
@@ -79,12 +80,12 @@ export function lireSport(r, taches, etapes, avis) {
     const lu = { tache: t.id, nom: s.nom, genre: s.genre, date: s.date, ...extraire(s, mesures, avis) };
     if (s.heure_indicative === true) lu.heure_indicative = true;
     if (Array.isArray(s.consignes)) lu.consignes = s.consignes.filter(texte);
-    const etat = { avis, inconnus, chargeAbsente: false };
+    const source = r.sources.find(x => x.nom === t.source && x.nom === "Garmin");
+    const etat = { avis, inconnus, chargeAbsente: false, garmin: source && couvert({ sources: [source] }, s.date) };
     lu.deroule = lireDeroule(s.deroule, etat);
     if (etat.chargeAbsente) lu.avisCharge = "Charge non précisée par Garmin";
     const a = s.realise;
     if (a !== undefined) {
-      const source = r.sources.find(x => x.nom === t.source && x.nom === "Garmin");
       if (source && dateValide(a?.date) && couvert({ sources: [source] }, a.date) &&
           a.date <= jourDe(source.lu_le) && (positif(a.duree) || positif(a.distance))) {
         lu.realise = { date: a.date, ...extraire(a, mesures, avis) };

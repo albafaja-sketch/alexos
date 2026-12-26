@@ -5,10 +5,10 @@ export const RUBRIQUES = {
   cnam: { nom: "CNAM" },
   sport: { nom: "Sport" },
   cuisine: { nom: "Cuisine" },
-  maison: { nom: "Maison", mot: "Il y aura ici l’entretien et le rangement, pièce par pièce." },
-  animaux: { nom: "Animaux", mot: "Il y aura ici les rappels datés." },
-  photo: { nom: "Photo", mot: "Il y aura ici les projets et les sorties." },
-  administratif: { nom: "Administratif", mot: "Il y aura ici les démarches et les échéances vérifiées." },
+  maison: { nom: "Maison" },
+  animaux: { nom: "Animaux" },
+  photo: { nom: "Photo" },
+  administratif: { nom: "Administratif" },
   finances: { nom: "Finances", mot: "Il y aura ici les actions à faire, sans aucun montant." }
 };
 export const LATERAL = [["aujourdhui", "agenda"], ["travail", "cnam"], ["sport", "cuisine", "maison", "animaux", "photo"], ["administratif", "finances"]];

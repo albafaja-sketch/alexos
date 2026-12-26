@@ -289,7 +289,7 @@ dialog .faits { margin-top: 16px; }
 
 .tete-jour { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .tete-jour h2 { font: 600 16px/1.3 var(--titre); }
-.tete-jour h2 a { display: flex; align-items: center; min-height: 44px; }
+.tete-jour h2 a { display: flex; align-items: center; min-height: 44px; min-width: 44px; }
 .tete-jour [aria-current] { color: var(--rose-encre); }
 .etats { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 8px; }
 .jour-bloc { margin-top: 14px; }
@@ -472,6 +472,85 @@ dialog .faits { margin-top: 16px; }
 .bilan .lu dt, .bilan .lu small { color: #345a45; }
 .bilan small { display: block; font-size: 12.5px; font-weight: 400; color: var(--encre-douce); }
 
+/* Animaux, Maison, Photo, Administratif */
+.lignes.dedans { padding: 0; background: none; box-shadow: none; border-radius: 0; }
+.seance > .dedans { margin-top: 12px; border-top: 1px solid var(--filet); }
+.tas { padding: 4px 14px; }
+.lot-c .marques { align-items: center; }
+.lot-c .tag { min-width: 0; padding: 2px 7px; line-height: 1.35; overflow-wrap: anywhere; }
+.lot-c .seance > .discret { margin-top: 10px; }
+.lot-c .seance > .attente { margin-top: 12px; }
+.lot-c .seance > .ouvrable:last-child { margin-bottom: -10px; }
+.lot-c .seance > .ouvrable[open]:last-child { margin-bottom: 0; border-bottom: 0; padding-bottom: 0; }
+.bloc-c { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--filet); }
+.bloc-c h4 { margin: 0 0 2px; font: 600 14px/1.4 var(--texte); color: var(--encre-douce); }
+.constats li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding: 7px 0; }
+.constats li > * { min-width: 0; }
+.constats small { font-size: 13px; color: var(--encre-douce); }
+.lot-c .contenu > p + p { margin-top: 4px; }
+.lot-c .contenu > .ouvrable, .lot-c .contenu > .dedans { margin-top: 8px; }
+
+.fiches-animaux { display: grid; gap: 14px; align-items: start; }
+.nom-animal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.nom-animal h3 { margin: 0; font-size: 22px; min-width: 0; }
+.cle { margin-top: 10px; }
+.grand { font: 700 26px/1.2 var(--titre); letter-spacing: -.025em; color: var(--rose-encre); }
+.moyen { font: 600 17px/1.35 var(--titre); letter-spacing: -.01em; }
+.grand + p, .moyen + p { margin-top: 3px; font-weight: 500; }
+.ligne-cle { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(30, 30, 40, .035); font-size: 14px; }
+.ligne-cle span { color: var(--encre-douce); }
+.ligne-cle strong { font-weight: 600; min-width: 0; }
+.histoire li { padding: 10px 0; border-top: 1px solid var(--filet); }
+.histoire li:first-child { border-top: 0; padding-top: 2px; }
+.histoire strong { display: block; font-weight: 600; }
+.histoire small { display: block; font-size: 13px; color: var(--encre-douce); }
+.histoire .marques { margin: 4px 0; }
+
+.elements > li { padding: 11px 0; }
+.elements strong { display: block; font-weight: 600; }
+.elements small { display: block; font-size: 13px; color: var(--encre-douce); }
+.elements .sujet small { display: flex; }
+
+/* Le thème se lit comme une image cadrée dans le viseur : quatre angles, rien d’autre. */
+.defi { padding: 14px; }
+.viseur {
+  --angle: linear-gradient(var(--rose), var(--rose));
+  position: relative; display: flex; flex-direction: column; min-height: 236px; padding: 20px 22px; border-radius: 12px; text-align: center;
+  background:
+    var(--angle) 10px 10px / 22px 2px, var(--angle) 10px 10px / 2px 22px,
+    var(--angle) calc(100% - 10px) 10px / 22px 2px, var(--angle) calc(100% - 10px) 10px / 2px 22px,
+    var(--angle) 10px calc(100% - 10px) / 22px 2px, var(--angle) 10px calc(100% - 10px) / 2px 22px,
+    var(--angle) calc(100% - 10px) calc(100% - 10px) / 22px 2px, var(--angle) calc(100% - 10px) calc(100% - 10px) / 2px 22px,
+    linear-gradient(135deg, #ebe7f2, #f5e9ec 60%, #f7f1ea);
+  background-repeat: no-repeat;
+}
+.bord { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 0 6px; font-size: 13px; font-weight: 600; color: #574777; }
+.viseur h3 { margin: auto 0 0; padding-top: 14px; font: 700 34px/1.12 var(--titre); letter-spacing: -.035em; }
+.viseur h3.absente { font-size: 22px; font-weight: 600; }
+.viseur .consigne { margin: 8px auto auto; padding-bottom: 14px; max-width: 28em; font-size: 16px; line-height: 1.45; color: #4c4c53; text-wrap: balance; }
+.idee { margin-top: 14px; }
+.idee span { font-size: 12px; font-weight: 600; color: var(--rose-encre); background: var(--rose-voile); border-radius: 5px; padding: 2px 6px; margin-right: 4px; }
+.parcours { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 20px; text-align: center; font-size: 14px; color: var(--encre-douce); }
+.parcours li { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.parcours i { position: relative; z-index: 1; width: 24px; height: 24px; margin-bottom: 6px; border-radius: 50%; border: 1.5px solid var(--trait); background: #fff; }
+.parcours li + li::before { content: ""; position: absolute; top: 11px; right: 50%; width: 100%; height: 2px; background: var(--filet); }
+.parcours .atteinte { color: var(--encre); font-weight: 600; }
+.parcours .atteinte i { border-color: var(--rose-encre); background: var(--rose-encre); }
+.parcours .atteinte i::after { content: ""; position: absolute; left: 7.5px; top: 3.5px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.parcours li + .atteinte::before { background: var(--rose); }
+.parcours small { font-size: 13px; font-weight: 400; color: var(--encre-douce); }
+.suite-photo { margin-top: 14px; font-weight: 500; text-align: center; }
+.bloc-c > .discret { margin-top: 2px; }
+.semaine-photo { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; }
+.numero { font: 650 18px/1.2 var(--titre); color: #574777; font-variant-numeric: tabular-nums; }
+
+.cle-date { font: 700 20px/1.25 var(--titre); letter-spacing: -.02em; color: var(--rose-encre); }
+.cle-date + h3 { margin-top: 4px; }
+.etape-cle { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(30, 30, 40, .035); }
+.action-cle { font: 600 17px/1.35 var(--texte); }
+.etape-cle .marques { margin-top: 6px; }
+.suite-actions { margin-top: 12px; }
+
 /* Sur téléphone, le dessin prend toute la largeur de la carte, même dans un groupe. */
 @media (max-width: 639px) {
   .tours { margin: 8px -12px; }
@@ -507,7 +586,11 @@ dialog .faits { margin-top: 16px; }
   .ligne { grid-template-columns: 66px 44px minmax(0, 1fr) auto; }
   .preparer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cote .preparer { grid-template-columns: minmax(0, 1fr); }
-  .sport .seance, .cuisine .seance { padding: 18px 20px; }
+  .sport .seance, .cuisine .seance, .lot-c .seance { padding: 18px 20px; }
+  .lot-c .defi { padding: 16px; }
+  .viseur { min-height: 290px; padding: 24px 28px; }
+  .viseur h3 { font-size: 44px; }
+  .fiches-animaux { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
   .ligne .doux { padding: 0 10px; font-size: 13px; }
   .ligne .doux span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .ligne .secondaire { display: inline-flex; }
@@ -517,7 +600,10 @@ dialog .faits { margin-top: 16px; }
 @media (min-width: 1180px) {
   .deux { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 32px; }
   .cote > :first-child { margin-top: 50px; }
-  .sport .cote > :first-child, .cuisine .cote > :first-child { margin-top: 26px; }
+  .sport .cote > :first-child, .cuisine .cote > :first-child, .lot-c .cote > :first-child { margin-top: 26px; }
+  .lot-c .cote > .attendre:first-child { margin-top: 57px; }
+  .lot-c .cote .ligne { grid-template-columns: 52px 44px minmax(0, 1fr) auto; }
+  .lot-c .cote .ligne .doux span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .mot { max-width: 25em; }
   .cote .examens li { grid-template-columns: minmax(0, 1fr) auto; }
   .cote .examens .date { grid-column: 1 / -1; }

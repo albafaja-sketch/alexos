@@ -59,8 +59,10 @@ export function jourAgenda(r, date, vue) {
   const etats = Object.fromEntries(calendriers.map(c => [c, etatCalendrier(r, c, date, vue?.aujourdhui)]));
   const manquants = calendriers.filter(c => etats[c].etat !== "complet");
   const incertitude = manquants.some(c => etats[c].etat === NON_RECU) ? NON_RECU : "à vérifier";
-  const actifs = (r?.evenements || []).filter(e => !e.annule && !e.informatif);
-  const evenements = (r?.evenements || []).filter(e => croise(e.a, e.b, a, b));
+  // Le créneau d’une tâche 113 déjà faite reste occupé, avec son titre local.
+  const tous = (r?.evenements || []).map(e => vue?.historique?.has(e.tache) ? { ...e, clos: true } : e);
+  const actifs = tous.filter(e => !e.annule && !e.informatif);
+  const evenements = tous.filter(e => croise(e.a, e.b, a, b));
   // Une tâche échue non replacée se traite le jour de la publication, comme dans Aujourd’hui.
   const jourDeTache = t => t.statut === "à replacer" && t.date < vue.ref ? vue.ref : t.date;
   const plan = vue ? [...vue.jour, ...vue.venir] : [];
