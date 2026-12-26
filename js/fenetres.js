@@ -1,0 +1,164 @@
+/* Fenêtres, avis court et formulaires. */
+import { $, h, ic, faits } from "./dom.js";
+import { NON_VERIFIE, courte, duree, heureFr, jourSemaine, lecture, longue, plusJours } from "./dates.js";
+import { DOMAINES, gestes } from "./format.js";
+import { nomDomaine } from "./rubriques.js";
+import { nonFait } from "./mots.js";
+
+/* ---------- Avis ---------- */
+let minuteur;
+export function dire(texte, annuler) {
+  clearTimeout(minuteur);
+  $("annonce").textContent = texte;
+  const z = $("avis");
+  z.replaceChildren(h("span", {}, texte));
+  if (annuler) z.append(h("button", { type: "button", class: "lien", onclick: () => { z.hidden = true; annuler(); if (document.activeElement === document.body) ($("journee") || $("titre")).focus({ preventScroll: true }); } }, "Annuler"));
+  z.hidden = false;
+  const cacher = () => { if (z.matches(":hover, :focus-within")) minuteur = setTimeout(cacher, 2000); else z.hidden = true; };
+  minuteur = setTimeout(cacher, annuler ? 8000 : 5000);
+}
+
+/* ---------- Fenêtre ---------- */
+const fenetre = () => $("fenetre");
+export const fermer = () => { if (fenetre().open) fenetre().close(); };
+export function ouvrir(titre, ...contenu) {
+  const f = fenetre();
+  f.replaceChildren(
+    h("div", { class: "dlg-tete" }, h("h2", { id: "fenetre-titre", tabindex: "-1" }, titre),
+      h("button", { type: "button", class: "doux", "aria-label": "Fermer", onclick: fermer }, ic("fermer"))),
+    ...contenu.flat().filter(Boolean));
+  if (!f.open) f.showModal();
+  f.scrollTop = 0;
+  (f.querySelector("[data-debut]") || $("fenetre-titre")).focus();
+}
+export function preparerFenetre() {
+  fenetre().addEventListener("click", ev => {
+    if (ev.target !== fenetre()) return;
+    const r = fenetre().getBoundingClientRect();
+    if (ev.clientY < r.top || ev.clientY > r.bottom || ev.clientX < r.left || ev.clientX > r.right) fermer();
+  });
+}
+
+export const intro = (...t) => h("p", { class: "intro" }, ...t);
+export const champ = (nom, controle) => h("label", { class: "champ" }, h("span", {}, nom), controle);
+export const formulaire = (envoi, ...enfants) => h("form", { onsubmit: ev => { ev.preventDefault(); envoi(); } }, ...enfants);
+export const valider = nom => h("div", { class: "valider" }, h("button", { type: "submit", class: "bouton" }, nom));
+export const second = (nom, onclick) => h("button", { type: "button", class: "bouton second", onclick }, nom);
+function texteOk(c) {
+  if (c.value.trim()) return true;
+  c.setCustomValidity("Écris au moins un mot."); c.reportValidity();
+  c.addEventListener("input", () => c.setCustomValidity(""), { once: true });
+  return false;
+}
+
+/* ---------- Formulaires ---------- */
+export function fenetreReporter(ctx, t) {
+  const { aujourdhui, journee } = ctx.m, avance = journee?.date > aujourdhui;
+  const demain = plusJours(avance ? journee.date : aujourdhui, 1), alerte = h("p", { class: "intro", role: "status" });
+  const c = h("input", { type: "date", required: true, min: demain, value: demain });
+  const lundi = plusJours(demain, (8 - jourSemaine(demain)) % 7 || 7);
+  const choix = [...new Set([demain, plusJours(demain, 1), plusJours(demain, 2), lundi])];
+  const rapides = choix.map(d => h("button", { type: "button", "data-date": d, onclick: () => { c.value = d; maj(); } }, !avance && d === demain ? "Demain" : courte(d)));
+  function maj() {
+    rapides.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.date === c.value)));
+    const apres = t.echeance && c.value > t.echeance;
+    alerte.textContent = !t.echeance ? "" : (apres ? "C’est après l’échéance du " : "L’échéance reste le ") + longue(t.echeance) + (apres ? ", qui ne change pas." : ".");
+  }
+  c.addEventListener("input", maj);
+  ouvrir("Reporter à quelle date ?", intro(t.titre),
+    formulaire(() => { const date = c.value; fermer(); ctx.agir("reporter", t.id, { date }, "Reporté au " + longue(date) + "."); },
+      h("div", { class: "rapides" }, rapides), champ("Autre date", c), alerte, valider("Reporter")));
+  maj(); rapides[0].focus();
+}
+
+export function fenetreAjouter(ctx) {
+  const auj = ctx.m.aujourdhui;
+  const titre = h("input", { type: "text", required: true, maxlength: 90, autocomplete: "off", "data-debut": true });
+  const date = h("input", { type: "date", required: true, min: auj, value: auj });
+  const dom = h("select", {}, h("option", { value: "à classer" }, "Lou choisira"),
+    DOMAINES.filter(d => d !== "à classer").map(d => h("option", { value: d }, nomDomaine(d))));
+  ouvrir("Ajouter", formulaire(() => {
+    if (!texteOk(titre)) return;
+    const d = date.value;
+    fermer();
+    ctx.agir("ajouter", null, { titre: titre.value.trim(), date: d, domaine: dom.value }, d === auj ? "Ajouté pour aujourd’hui." : "Ajouté au " + longue(d) + ".");
+  }, champ("Quoi", titre), champ("Quel jour", date), champ("Rubrique", dom), valider("Ajouter")));
+}
+
+export const SANS_QUESTION = "Lou n’a pas écrit sa question.";
+export function fenetreDire(ctx, id) {
+  const litige = ctx.m.vue.decider.find(c => c.action.id === id);
+  const taches = [...ctx.m.vue.jour, ...ctx.m.vue.venir];
+  const texte = h("textarea", { required: true, maxlength: 280, rows: 3, placeholder: litige ? null : "Ex. J’ai fait 15 minutes de plus.", "data-debut": true });
+  const apropos = h("select", {}, h("option", { value: "journee" }, "Ma journée en général"), taches.map(t => h("option", { value: t.id }, t.titre)));
+  if (id && id !== "journee") {
+    if (!taches.some(t => t.id === id)) apropos.append(h("option", { value: id }, litige ? "La question de Lou" : ctx.m.vue.titres.get(id) || "Tâche absente de cette journée"));
+    apropos.value = id;
+  }
+  ouvrir(litige ? "Répondre à Lou" : "Dire à Lou", intro(litige ? litige.question || SANS_QUESTION : "Une phrase suffit. Lou la lira à sa prochaine mise à jour."), formulaire(() => {
+    if (!texteOk(texte)) return;
+    fermer();
+    ctx.agir("noter", apropos.value, { texte: texte.value.trim() }, "Noté.");
+  }, champ("Ta note", texte), champ("À propos de", apropos), valider("Dire à Lou")));
+}
+
+/* ---------- Détails ---------- */
+const STATUTS = { "prévu": "Prévu", "partiel": "En partie", "fait": "Fait", "non vérifié": "Non vérifié", "à replacer": "À replacer" };
+export const nomStatut = t => t.statut === "non fait" ? majuscule(nonFait(t)) : STATUTS[t.statut];
+const majuscule = s => s[0].toUpperCase() + s.slice(1);
+export const seances = e => e.reel.map(s => s.texte + ", " + longue(s.date));
+export function bilan(ctx, e) {
+  return [
+    ["Prévu", (e.date ? longue(e.date) + ", " : "") + duree(e.minutes)],
+    ["Réel", e.reel.length ? seances(e) : e.statut === "non fait" ? nomStatut(e) : e.date > ctx.m.aujourdhui ? "À venir" : "Non vérifié"],
+    ["Reste", e.reste || "Non vérifié"],
+    ["Prochaine action", e.prochaine_action ? e.prochaine_action.texte : "Non vérifié"]
+  ];
+}
+function sourceTexte(ctx, t) {
+  const s = ctx.m.journee && ctx.m.journee.sources.find(x => x.nom === t.source), i = t.lu_le || (s && s.lu_le);
+  return t.source + (i && i !== NON_VERIFIE ? ", lu " + lecture(i, ctx.m.aujourdhui) : t.source === NON_VERIFIE || t.ajout ? "" : ", non vérifié");
+}
+function blocRecette(t) {
+  const r = t.recette, p = r.portions;
+  const bloc = (nom, l, liste = "ul") => l.length ? [h("h3", {}, nom), h(liste, {}, l.map(x => h("li", {}, x)))] : [];
+  const parts = [["Ce soir", p.ce_soir], ["Demain midi", p.demain_midi]].map(([n, v]) => [n, v === NON_VERIFIE ? "portions non vérifiées" : v + (v > 1 ? " portions" : " portion")]);
+  return h("div", { class: "recette" }, faits(parts),
+    bloc("Déjà chez toi", r.stock), bloc("À acheter", r.acheter), bloc("Matériel", r.materiel), bloc("Recette", r.etapes, "ol"));
+}
+
+export function fenetreDetail(ctx, t) {
+  const j = ctx.m.journee, g = gestes(t), p = [];
+  const etapes = j ? j.objectifs.flatMap(o => o.etapes) : [], tous = j ? [...j.elements, ...j.a_venir] : [];
+  const e = etapes.find(x => x.id === t.etape) || etapes.find(x => x.prochaine_action && x.prochaine_action.tache === t.id);
+  const rdv = t.depart_pour && tous.find(x => x.id === t.depart_pour), dep = tous.find(x => x.depart_pour === t.id);
+  if (t.date !== ctx.m.vue.ref) p.push(["Jour", longue(t.date)]);
+  if (t.heure) p.push(["Heure", heureFr(t.heure) + (t.minutes ? ", " + duree(t.minutes) : "")]);
+  else if (t.minutes) p.push(["Durée", duree(t.minutes)]);
+  if (t.statut !== "prévu") p.push(["État", nomStatut(t)]);
+  if (t.echeance) p.push(["Échéance", longue(t.echeance)]);
+  if (t.total !== undefined) p.push(["Total", String(t.total)]);
+  if (rdv) p.push(["Pour", rdv.titre]);
+  const lieu = t.lieu || (rdv && rdv.lieu), prendre = t.a_prendre.length ? t.a_prendre : (rdv || dep || t).a_prendre;
+  if (lieu) p.push(["Lieu", lieu]);
+  if (prendre.length) p.push(["À prendre", prendre.join(", ")]);
+  if (t.reel.length) p.push(["Réel", seances(t)]);
+  if (t.reste) p.push(["Reste", t.reste]);
+  if (t.prochaine_action) p.push(["Prochaine action", t.prochaine_action.texte]);
+  if (e && !t.recette) p.push(["Étape", e.titre], ...bilan(ctx, e));
+  p.push(["Source", sourceTexte(ctx, t)]);
+  const annulable = t.coche || t.inverse || t.report || t.ajout;
+  ouvrir(t.titre,
+    g.question && intro("Lou attend ta réponse."),
+    t.souplesse === "fixe" && !g.reporter && intro("Horaire fixe. Pour le changer, dis-le à Lou."),
+    t.recette && g.cocher && intro("Cocher confirme cette préparation : Lou ajustera les stocks. Dis-lui si tu as changé un ingrédient."),
+    t.recette && blocRecette(t), faits(p),
+    h("div", { class: "valider" },
+      g.cocher && second("Fait", () => { fermer(); ctx.cocher(t); }),
+      g.reporter && second("Reporter", () => fenetreReporter(ctx, t)),
+      second("Dire à Lou", () => fenetreDire(ctx, t.id)),
+      g.retirer && !t.ajout && second("Retirer", () => { fermer(); ctx.agir("retirer", t.id, {}, "Retiré."); }),
+      annulable && second("Annuler", () => { fermer(); ctx.annuler(annulable); })));
+}
+export const fenetreBilan = (ctx, e) => ouvrir(e.titre, ["partiel", "non fait"].includes(e.statut) && intro("Lou a adapté la suite."),
+  faits([...bilan(ctx, e), ["Source", sourceTexte(ctx, e)]]));
