@@ -13,7 +13,7 @@
    trop long pour une seule lecture, elle rend ce qu'elle a avec complet: false. Si le réseau tombe en route,
    elle lève une erreur : la copie précédente reste affichée.
 
-   deposerAction(action) -> Promise<void>
+   deposerAction(action, accordLocal) -> Promise<void>
    Crée actions/<id>.json. Rejouable sans risque : si le fichier existe déjà à l'identique, c'est une réussite.
    Ne remplace et ne supprime jamais un fichier.
 
@@ -24,6 +24,7 @@
      "écriture"     la clé lit mais ne peut pas écrire,
      "limite"       trop d'appels : `reprise` donne l'instant (ms) avant lequel rien ne repart,
      "occupé"       conflit de branche répété : réessayer à la prochaine actualisation,
+     "bloque"       contrôle local des identités, corriger ou annuler sur l’appareil,
      "conflit"      un fichier différent porte déjà cet id : ne pas réessayer, le signaler.
    Un message d'erreur ne contient jamais la clé ni la réponse du serveur. */
 

@@ -5,7 +5,7 @@ import { lireAction } from "./format.js";
 
 /* Actions de dépôts connectés jamais confirmées, tous coffres confondus. Sert à l’accueil d’un appareil déconnecté. */
 export function actionsEnReste(stockage = globalThis.localStorage) {
-  try { return Object.keys(stockage).filter(k => /^alexos\.v3\.github-[^.]+\.action\./.test(k) && !(stockage.getItem(k.replace(".action.", ".envoi.")) || "").startsWith("envoyé")).length; } catch { return 0; }
+  try { return Object.keys(stockage).filter(k => /^alexos\.v3\.github-[^.]+\.action\./.test(k) && !/^(envoyé|annulé-local)\|/.test(stockage.getItem(k.replace(".action.", ".envoi.")) || "")).length; } catch { return 0; }
 }
 
 export function ouvrirCoffre(espace, stockage = globalThis.localStorage) {
@@ -19,13 +19,17 @@ export function ouvrirCoffre(espace, stockage = globalThis.localStorage) {
   return {
     utilisable() { try { stockage.setItem(base + "essai", "1"); stockage.removeItem(base + "essai"); return true; } catch { return false; } },
     /* Rend true seulement si l'action est relue telle quelle : c'est la condition de tout affichage. */
-    garder(action) {
+    accord(id) { try { return JSON.parse(lire(base + "accord." + id)); } catch { return null; } },
+    garder(action, accord) {
+      if (accord) {
+        try { stockage.setItem(base + "accord." + action.id, JSON.stringify(accord)); } catch { return false; }
+      }
       const k = ACTION + action.id, t = JSON.stringify(action);
       const poser = () => { if (stockage.getItem(k) === null) stockage.setItem(k, t); return stockage.getItem(k) === t; };
       try { return poser(); } catch { /* stockage plein : l’action compte plus que la copie, qui se relit */ }
       try { stockage.removeItem(COPIE); return poser(); } catch { return false; }
     },
-    actions: () => cles(ACTION).map(k => lireAction(lire(k), k.slice(ACTION.length))).filter(Boolean),
+    actions: () => cles(ACTION).filter(k => !lire(ENVOI + k.slice(ACTION.length))?.startsWith("annulé-local|")).map(k => lireAction(lire(k), k.slice(ACTION.length))).filter(Boolean),
     marquerEnvoi(id, etat, vu) { try { stockage.setItem(ENVOI + id, etat + "|" + (vu || "")); return true; } catch { return false; } },
     envois: () => new Map(cles(ENVOI).map(k => { const [etat, vu] = (lire(k) || "").split("|"); return [k.slice(ENVOI.length), { etat, vu: vu || null }]; })),
     confirmerEnvois(distantes) {
@@ -33,9 +37,18 @@ export function ouvrirCoffre(espace, stockage = globalThis.localStorage) {
       for (const a of this.actions()) {
         const e = envois.get(a.id);
         // lireAction normalise les champs dans le même ordre des deux côtés.
-        if (e?.etat !== "envoyé" && depot.has(a.id) && JSON.stringify(a) === JSON.stringify(depot.get(a.id)))
-          this.marquerEnvoi(a.id, "envoyé", e?.vu);
+        if (depot.has(a.id)) {
+          const etat = JSON.stringify(a) === JSON.stringify(depot.get(a.id)) ? "envoyé" : "conflit";
+          if (e?.etat !== etat) this.marquerEnvoi(a.id, etat, e?.vu);
+        }
       }
+    },
+    nonEnvoyees(index) {
+      const envois = this.envois();
+      return this.actions().filter(a => {
+        const etat = envois.get(a.id)?.etat;
+        return etat === "conflit" || (etat !== "envoyé" && !index.has(a.id));
+      }).length;
     },
     garderCopie(copie) { try { stockage.setItem(COPIE, JSON.stringify(copie)); return true; } catch { return false; } },
     copie() { try { return JSON.parse(lire(COPIE)); } catch { return null; } },

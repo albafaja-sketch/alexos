@@ -1,4 +1,5 @@
 /* Assemblage : source de données + coffre local + journal -> modèle -> affichage. */
+import { verifierAction } from "./identites.js";
 import { $, h, ic } from "./dom.js";
 import { NON_VERIFIE, dateValide, heureParis, instantParis, jourParis, longue, plusJours } from "./dates.js";
 import { lireAction, lireJournee } from "./format.js";
@@ -6,8 +7,13 @@ import { ressembleACle } from "./appareil.js";
 import { aDeposer, classer, creerAction, dejaEnAttente, enCours, fusionner, indexerResultats, superposer } from "./journal.js";
 import { ouvrirCoffre } from "./coffre.js";
 import { GROUPES, LATERAL, RUBRIQUES } from "./rubriques.js";
-import { dire, fenetreAjouter, fenetreDire, fermer, ouvrir, preparerFenetre } from "./fenetres.js";
+import { dire, fenetreAjouter, fenetreDire, fermer, ouvrir, preparerFenetre, rafraichirFenetre } from "./fenetres.js";
 import { vueAujourdhui, vueVide } from "./affichage.js";
+import { vueAgenda } from "./vue-agenda.js";
+import { vueCnam } from "./vue-cnam.js";
+import { vueTravail } from "./vue-travail.js";
+
+const VUES = { aujourdhui: vueAujourdhui, agenda: vueAgenda, cnam: vueCnam, travail: vueTravail };
 
 /* Décisions finales déjà connues : inutile de les rechercher. */
 const FINALES = new Set(["appliqué", "annulé"]), GENRES = new Set(["hors-ligne", "accès", "introuvable", "écriture", "limite", "occupé"]);
@@ -17,7 +23,7 @@ const nouvelId = () => crypto.randomUUID ? crypto.randomUUID()
 /* source : contrat de source.js. espace : nom du coffre local, distinct pour chaque dépôt.
    horloge : () => Date. etiquette : mention affichée près du titre, ou null. auteur : signature des actions.
    appareil : { rappel(jour), ouvrir(ctx) } quand un dépôt est connecté, sinon null. */
-export function demarrer({ source, espace, horloge = () => new Date(), etiquette = null, auteur = "Démo", appareil = null }) {
+export function demarrer({ source, espace, horloge = () => new Date(), etiquette = null, auteur = "Démo", annuaire = null, identites = [], appareil = null }) {
   const coffre = ouvrirCoffre(espace), LARGE = "(min-width: 1180px)", ecran = matchMedia(LARGE);
   const etat = { derniere: null, brut: null, journees: [], alertes: [], illisible: null, index: new Map(), complet: false, distantes: [], lue_le: null,
     connexion: "ok", reprise: null, ignores: 0, premiere: true, stockage: coffre.utilisable() };
@@ -68,7 +74,7 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
       publie: j && !etat.illisible && j.publie_le !== NON_VERIFIE ? j.publie_le : null
     });
     m = {
-      journee: j, aujourdhui, heure: heureParis(maintenant), etiquette, premiere: etat.premiere,
+      journee: j, aujourdhui, maintenant: maintenant.getTime(), heure: heureParis(maintenant), etiquette, premiere: etat.premiere,
       ecart: !j || j.date === aujourdhui ? null : j.date < aujourdhui ? "passée" : "future",
       connexion: etat.connexion, reprise: etat.reprise && heureParis(new Date(etat.reprise)), ignores: etat.ignores,
       appareil: !!appareil, rappel: appareil && appareil.rappel(aujourdhui), lue_le: etat.lue_le, stockage: etat.stockage, illisible: etat.illisible,
@@ -91,18 +97,31 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
       echec(e);
       if (etat.connexion === "erreur") console.warn("Lecture impossible :", e.message);
       return;
-    } finally { etat.premiere = false; calculer(); rendre(); }
+    } finally { etat.premiere = false; calculer(); rendre(true); }
     /* On dépose toujours après une lecture réussie : rien de déjà traité ne repart. */
     const vu = etat.derniere && etat.derniere.publie_le;
-    for (const a of aDeposer(classees, new Set(coffre.actions().map(x => x.id)))) {
-      try { coffre.marquerEnvoi(a.id, "tenté", vu); await source.deposerAction(a); coffre.marquerEnvoi(a.id, "envoyé", vu); }
+    // Un ajout et les gestes qui en dépendent doivent arriver dans cet ordre.
+    const bloques = new Set(classees.filter(c => c.bloque && c.action.type === "ajouter").map(c => c.action.cible));
+    const file = aDeposer(classees, new Set(coffre.actions().map(x => x.id)));
+    // Une correction d’ajout a un nouvel id et conserve la cible des gestes déjà saisis.
+    for (const ajout of file.filter(a => a.type === "ajouter")) {
+      const i = file.findIndex(a => a.cible === ajout.cible);
+      if (file[i] !== ajout) file.splice(i, 0, ...file.splice(file.indexOf(ajout), 1));
+    }
+    for (const a of file) {
+      if (bloques.has(a.cible)) continue;
+      try { coffre.marquerEnvoi(a.id, "tenté", vu); await source.deposerAction(a, coffre.accord(a.id)); coffre.marquerEnvoi(a.id, "envoyé", vu); }
       catch (e) {
-        if (e.genre === "conflit") { coffre.marquerEnvoi(a.id, "conflit", vu); continue; }
+        if (["conflit", "bloque"].includes(e.genre)) {
+          coffre.marquerEnvoi(a.id, e.genre, vu);
+          if (a.type === "ajouter") bloques.add(a.cible);
+          continue;
+        }
         echec(e);
         break;
       }
     }
-    calculer(); rendre();
+    calculer(); rendre(true);
   }
   function actualiser(demande) {
     force = force || demande === true;
@@ -116,39 +135,57 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
   }
 
   /* ---------- Gestes ---------- */
-  function garder(type, cible, complements = {}) {
+  function garder(type, cible, complements = {}, accord) {
     const dernier = classees.reduce((d, c) => !d || Date.parse(c.action.lu_le) > Date.parse(d) ? c.action.lu_le : d, null);
     const a = creerAction({ id: nouvelId(), auteur, type, cible, complements, dernier, datePlan: etat.derniere?.date, base: etat.derniere && etat.derniere.publie_le, maintenant: horloge() });
-    if (!coffre.garder(a)) { etat.stockage = false; calculer(); rendre(); dire("Rien n’a été gardé : cet appareil refuse l’enregistrement."); return null; }
+    if (identites && type !== "annuler") verifierAction(a, identites, accord);
+    if (!coffre.garder(a, accord)) { etat.stockage = false; calculer(); rendre(); dire("Rien n’a été gardé : cet appareil refuse l’enregistrement."); return null; }
     etat.stockage = true;
     calculer();
     return a;
   }
-  function agir(type, cible, complements, texte) {
+  function agir(type, cible, complements, texte, accord, ancienne) {
     let a;
     if (Object.values(complements).some(ressembleACle)) { dire("Ce texte contient une clé GitHub : rien n’a été gardé."); return; }
+    if ((type === "noter" || type === "ajouter") && !identites) { dire("Annuaire illisible. Saisie bloquée."); return; }
     if (dejaEnAttente(classees, { type, cible, complements })) { dire("C’est déjà gardé pour Lou."); return; }
-    try { a = garder(type, cible || nouvelId(), complements); } catch (e) { dire(e.message + "."); return; }
+    try { a = garder(type, cible || nouvelId(), complements, accord); } catch (e) { dire(e.message + "."); return; }
     if (!a) return;
+    if (ancienne && !coffre.marquerEnvoi(ancienne.id, "annulé-local")) {
+      dire("Correction gardée. L’ancienne action reste à annuler.");
+      calculer(); rendre(); return true;
+    }
+    if (ancienne) calculer();
     rendre(); dire(texte + " En attente de Lou.", () => annuler(a));
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     actualiser();
+    return true;
   }
   function annuler(a) {
     /* Annuler un ajout encore en attente annule d'abord ce qui portait sur lui. */
     const c = classees.find(x => x.action.id === a.id);
     const liees = a.type === "ajouter" && c && enCours(c)
       ? classees.filter(x => enCours(x) && x.action.cible === a.cible && x.action.id !== a.id && x.action.type !== "annuler").map(x => x.action) : [];
+    if (c?.bloque) {
+      for (const x of [...liees, a]) {
+        if (!coffre.marquerEnvoi(x.id, "annulé-local")) { dire("Annulation impossible. Action conservée."); return; }
+      }
+      calculer(); rendre(); dire("Annulé sur cet appareil."); return;
+    }
     for (const x of [...liees, a]) if (!dejaEnAttente(classees, { type: "annuler", cible: x.id }) && !garder("annuler", x.id)) return;
     rendre(); dire(c && c.etat === "appliqué" ? "Annulation gardée. En attente de Lou." : "Annulé."); actualiser();
   }
 
   /* ---------- Rendu ---------- */
-  const ctx = { get m() { return m; }, get large() { return matchMedia(LARGE).matches; }, agir, annuler, actualiser,
+  const ctx = { annuaire, get identites() { return identites; }, get m() { return m; }, get large() { return matchMedia(LARGE).matches; }, agir, annuler, actualiser,
     appareil: () => appareil.ouvrir(ctx), effacerCopie: () => coffre.effacer(),
-    nonEnvoyees: () => { const la = new Set(etat.distantes.map(a => a.id)), e = coffre.envois(); return coffre.actions().filter(a => !la.has(a.id) && !etat.index.has(a.id) && (e.get(a.id) || {}).etat !== "envoyé").length; },
-    cocher: t => agir("cocher", t.id, {}, t.recette ? "Fait. Lou ajustera les stocks." : "Fait.") };
-  const vue = () => { const v = location.hash.slice(1); return Object.hasOwn(RUBRIQUES, v) ? v : "aujourdhui"; };
+    nonEnvoyees: () => coffre.nonEnvoyees(etat.index),
+    cocher: t => agir("cocher", t.id, {}, t.recette ? "Fait. Lou ajustera les stocks." : "Fait."),
+    /* Change de période ou de mode sans empiler l’historique : le retour ramène à l’écran d’avant. */
+    aller: adresse => { history.replaceState(history.state, "", "#" + adresse); rendre(); $("annonce").textContent = $("titre").textContent; },
+    redessiner: () => rendre() };
+  /* #rubrique/détails : jamais de nom ni de code d’agent ici. */
+  const chemin = () => { const [v, ...reste] = location.hash.slice(1).split("/"); return Object.hasOwn(RUBRIQUES, v) ? [v, reste] : ["aujourdhui", []]; };
   const lien = (v, courant, plus) => h("a", { href: "#" + v, "aria-current": v === courant ? "page" : null, "data-fk": "nav-" + v, ...plus }, ic(v), RUBRIQUES[v].nom);
   function navigation(v) {
     $("lateral").replaceChildren(h("a", { class: "marque", href: "#aujourdhui" }, "AlexOS"),
@@ -157,19 +194,64 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
       h("button", { type: "button", "aria-haspopup": "dialog", "aria-current": g.vues.includes(v) ? "true" : null, "data-fk": "groupe-" + g.nom,
         onclick: () => ouvrir(g.nom, h("ul", { class: "menu" }, g.vues.map(k => h("li", {}, lien(k, v, { onclick: fermer }))))) }, ic(g.ic), g.nom)));
   }
-  function rendre() {
-    const actif = document.activeElement, fk = actif && actif.dataset.fk, v = vue();
+
+  /* Position et focus de chaque écran traversé, retrouvés au retour. En mémoire seulement. */
+  const passages = new Map();
+  let ici = null, adresse = null, differe = false;
+  const marques = () => [...$("vue").querySelectorAll("[data-fk]")];
+  function arriver() {
+    const connu = history.state && passages.get(history.state.ecran);
+    if (!history.state?.ecran) history.replaceState({ ecran: nouvelId() }, "");
+    ici = history.state.ecran;
+    return connu;
+  }
+  function changerEcran() {
+    passages.set(ici, { y: scrollY, fk: document.activeElement?.dataset?.fk });
+    fermer();
+    const connu = arriver();
+    adresse = null;
+    rendre();
+    scrollTo(0, connu ? connu.y : 0);
+    const cible = connu?.fk && marques().find(e => e.dataset.fk === connu.fk);
+    (cible || $("titre")).focus({ preventScroll: true });
+  }
+
+  /* fond : mise à jour venue d’une lecture, pas d’un geste. Elle attend la fin d’une recherche en cours de frappe. */
+  function rendre(fond) {
+    const actif = document.activeElement, fk = actif && actif.dataset.fk, [v, reste] = chemin();
+    if (fond && fk && actif.matches("#vue input[type=search]")) { differe = true; return; }
+    differe = false;
+    /* Repère : l’élément employé, sinon le premier visible. Il garde sa place à l’écran après le rendu. */
+    const visible = e => { const r = e.getBoundingClientRect(); return r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
+    const repere = adresse !== location.hash || scrollY === 0 ? null : fk && $("vue").contains(actif) && visible(actif) ? actif : marques().find(visible);
+    const haut = repere && repere.getBoundingClientRect().top, y = scrollY, curseur = actif?.type === "search" ? actif.selectionStart : null;
+    adresse = location.hash;
     navigation(v);
-    $("vue").replaceChildren(v === "aujourdhui" ? vueAujourdhui(ctx) : vueVide(v));
+    $("vue").replaceChildren(VUES[v] ? VUES[v](ctx, reste) : vueVide(v));
+    if (repere) {
+      const suite = marques().find(e => e.dataset.fk === repere.dataset.fk);
+      if (suite) scrollBy(0, suite.getBoundingClientRect().top - haut); else scrollTo(0, y);
+    }
+    rafraichirFenetre();
     document.title = (v !== "aujourdhui" ? RUBRIQUES[v].nom : m.ecart === "passée" ? "Dernière journée connue" : "Aujourd’hui") + " · AlexOS" + (etiquette ? " (" + etiquette.toLowerCase() + ")" : "");
     if (!actif || document.contains(actif)) return;
     const cible = fk && [...document.querySelectorAll("[data-fk]")].find(e => e.dataset.fk === fk && e.getClientRects().length);
     (cible || $("journee") || $("titre")).focus({ preventScroll: true });
+    if (cible && curseur !== null) cible.setSelectionRange(curseur, curseur);
   }
   const rafraichir = () => { calculer(); rendre(); };
 
+  annuaire?.suivre(liste => {
+    identites = liste;
+    rafraichir();
+    if (!liste) annuaire.lire().then(l => { identites = l; rafraichir(); }).catch(() => {});
+  });
   preparerFenetre();
-  addEventListener("hashchange", () => { fermer(); rendre(); scrollTo(0, 0); $("titre").focus({ preventScroll: true }); });
+  history.scrollRestoration = "manual";
+  arriver();
+  addEventListener("scroll", () => { passages.set(ici, { y: scrollY }); }, { passive: true });
+  addEventListener("hashchange", changerEcran);
+  addEventListener("focusout", ev => { if (differe && ev.target.type === "search") setTimeout(() => { if (differe) rendre(); }, 150); });
   $("saut").addEventListener("click", ev => { ev.preventDefault(); $("contenu").focus(); });
   $("b-ajouter").addEventListener("click", () => fenetreAjouter(ctx));
   $("b-dire").addEventListener("click", () => fenetreDire(ctx));

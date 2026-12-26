@@ -1,5 +1,6 @@
 /* Choix du mode au démarrage. Démonstration et dépôt connecté ont chacun leur source et leur coffre local :
    un changement de mode recharge la page, rien ne passe de l'un à l'autre. */
+import { ouvrirAnnuaire } from "./annuaire.js";
 import { demarrer } from "./app.js";
 import { ouvrirBase } from "./base.js";
 import { ouvrirAppareil } from "./appareil.js";
@@ -28,14 +29,16 @@ export async function lancer({ reseau, nomBase, attendre, horloge = () => new Da
   if (!c) return montrerAccueil({ ...outils, souci });
 
   const espace = espaceDepot(c), archives = ouvrirArchives(base, espace), client = clientGithub({ lireCle: () => appareil.cle(), reseau });
-  const source = sourceGithub({ client, ...c, archives, attendre });
+  const annuaire = ouvrirAnnuaire(base, espace);
+  const identites = await annuaire.lire().catch(() => null);
+  const source = sourceGithub({ client, annuaire, ...c, archives, attendre });
   const lireEtat = async options => {
     const e = await source.lireEtat(options), lue = client.expiration();
     if (lue && lue !== c.expiration) { c.expiration = lue; appareil.dater(lue).catch(() => {}); }
     return e;
   };
   return demarrer({
-    source: { lireEtat, deposerAction: source.deposerAction }, espace, horloge, auteur: c.prenom,
+    annuaire, identites, source: { lireEtat, deposerAction: source.deposerAction }, espace, horloge, auteur: c.prenom,
     appareil: { rappel: jour => rappelExpiration(c.expiration, jour), ouvrir: ctx => fenetreAppareil(ctx, { ...outils, archives, c }) }
   });
 }

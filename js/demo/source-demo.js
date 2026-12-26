@@ -34,6 +34,13 @@ export function sourceDemo(cle, scenario, horloge) {
       const actions = d.actions.map(f => JSON.parse(f.contenu)), avant = copie(j);
       const ou = id => [j.elements, j.a_venir].find(l => l.some(t => t.id === id));
       const sortir = id => { const l = ou(id); return l ? l.splice(l.findIndex(t => t.id === id), 1)[0] : null; };
+      /* Retirer aussi les liens devenus inutiles. */
+      const delier = id => {
+        const r = j.rubriques || {};
+        for (const x of r.travail?.agents || []) for (const [k, v] of Object.entries(x.actions)) if (v === id) delete x.actions[k];
+        for (const x of (r.cnam?.matieres || []).flatMap(m => m.themes)) if (x.tache === id) delete x.tache;
+        if (r.agenda) r.agenda.evenements = r.agenda.evenements.filter(e => e.tache !== id);
+      };
       const appliquer = a => {
         const cible = a.type === "annuler" ? actions.find(x => x.id === a.cible) : a, l = ou(cible && cible.cible), t = l && l.find(x => x.id === cible.cible);
         j.resultats[a.id] = { etat: "appliqué", date: j.date };
@@ -45,7 +52,7 @@ export function sourceDemo(cle, scenario, horloge) {
         }
         if (a.type === "cocher" && t) t.statut = "fait";
         if (a.type === "reporter" && t) { sortir(t.id); delete t.heure; j.a_venir.push({ ...t, date: a.date, statut: "prévu" }); }
-        if (a.type === "retirer") sortir(a.cible);
+        if (a.type === "retirer") { sortir(a.cible); delier(a.cible); }
         if (a.type === "annuler" && cible) {
           j.resultats[cible.id] = { etat: "annulé", date: j.date };
           if (cible.type === "cocher" && t) t.statut = "prévu";

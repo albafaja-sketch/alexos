@@ -4,12 +4,16 @@ import { NON_VERIFIE, courte, duree, heureFr, jourSemaine, lecture, longue, plus
 import { DOMAINES, gestes } from "./format.js";
 import { nomDomaine } from "./rubriques.js";
 import { nonFait } from "./mots.js";
+import { titreLocal, libelleAgent, remplacerIdentites } from "./identites.js";
 
 /* ---------- Avis ---------- */
 let minuteur;
 export function dire(texte, annuler) {
   clearTimeout(minuteur);
   $("annonce").textContent = texte;
+  /* Sous une fenêtre ouverte, l’avis serait caché : elle le reprend si elle a prévu une place. */
+  const place = fenetre().open && fenetre().querySelector("[data-avis]");
+  if (place) place.textContent = texte;
   const z = $("avis");
   z.replaceChildren(h("span", {}, texte));
   if (annuler) z.append(h("button", { type: "button", class: "lien", onclick: () => { z.hidden = true; annuler(); if (document.activeElement === document.body) ($("journee") || $("titre")).focus({ preventScroll: true }); } }, "Annuler"));
@@ -21,8 +25,22 @@ export function dire(texte, annuler) {
 /* ---------- Fenêtre ---------- */
 const fenetre = () => $("fenetre");
 export const fermer = () => { if (fenetre().open) fenetre().close(); };
+/* Une fenêtre vivante se redessine après une action, sans perdre le focus ni la position. */
+let vivante = null;
+export function garderVivante(dessiner) { vivante = dessiner; }
+export function rafraichirFenetre() {
+  const f = fenetre();
+  if (!f.open || !vivante) return;
+  const haut = f.scrollTop, fk = document.activeElement?.dataset?.fk, avis = f.querySelector("[data-avis]")?.textContent;
+  vivante();
+  const cible = fk && [...f.querySelectorAll("[data-fk]")].find(e => e.dataset.fk === fk);
+  if (cible) cible.focus({ preventScroll: true });
+  if (avis) f.querySelector("[data-avis]").textContent = avis;
+  f.scrollTop = haut;
+}
 export function ouvrir(titre, ...contenu) {
   const f = fenetre();
+  vivante = null;
   f.replaceChildren(
     h("div", { class: "dlg-tete" }, h("h2", { id: "fenetre-titre", tabindex: "-1" }, titre),
       h("button", { type: "button", class: "doux", "aria-label": "Fermer", onclick: fermer }, ic("fermer"))),
@@ -51,6 +69,55 @@ function texteOk(c) {
   return false;
 }
 
+/* ---------- Noms des agents ---------- */
+/* Rien ne part sans que le texte exact ait été montré, dès qu’un nom y est remplacé.
+   place : paragraphe d’état du formulaire. reprendre : rouvre la saisie telle quelle. */
+function transmettre(ctx, demande, place, reprendre, choix = [], modifie = false) {
+  const { type, cible, complements, message, ancienne } = demande;
+  const cle = type === "noter" ? "texte" : "titre", liste = ctx.identites;
+  if (!liste) { place.textContent = "Annuaire illisible. Rien ne peut partir avant sa remise en état dans 113."; return; }
+  const texte = complements[cle], r = remplacerIdentites(texte, liste, choix);
+  if (r.confirmation) {
+    const choisir = code => {
+      if (!place.isConnected) return;
+      const suite = code ? texte.slice(0, r.debut) + code + texte.slice(r.fin) : texte;
+      transmettre(ctx, { ...demande, complements: { ...complements, [cle]: suite } }, place, reprendre,
+        code ? choix : [...choix, r.cle], modifie || !!code);
+    };
+    const form = place.closest("form");
+    form.oninput = () => place.replaceChildren();
+    if (!r.cle) {
+      place.textContent = "Plusieurs personnes correspondent. Écris le bon code à la place du nom. " +
+        r.confirmation.map(c => c + " pour " + libelleAgent(liste, c)).join(", ");
+      return;
+    }
+    place.replaceChildren("« " + texte.slice(r.debut, r.fin) + " » — Est-ce un agent ? ",
+      ...r.confirmation.map(c => second(libelleAgent(liste, c) + " (" + c + ")", () => choisir(c))),
+      second("Ce n'est pas un agent", () => choisir(null)));
+    return;
+  }
+  const envoyer = () => {
+    const accord = choix.length ? { texte: r.texte, choix } : undefined;
+    if (ctx.agir(type, cible, { ...complements, [cle]: r.texte }, message, accord, ancienne)) {
+      fermer();
+      fenetre().replaceChildren();
+    }
+  };
+  if (!modifie && r.texte === texte) return envoyer();
+  const codes = [...new Set(r.texte.match(/\bA\d{2,4}/g))].filter(c => liste.some(x => x.code === c));
+  ouvrir("Voici ce qui partira", intro("Un mot de ton texte est aussi un nom de l’annuaire. Son code le remplace, le nom reste sur cet appareil."),
+    h("p", { class: "apercu" }, r.texte), h("p", { role: "status", "data-avis": true }),
+    faits(codes.map(c => [c, libelleAgent(liste, c)])),
+    intro("Ce n’est pas la bonne personne, ou pas une personne ? Reformule."),
+    h("div", { class: "valider" },
+      h("button", { type: "button", class: "bouton", "data-debut": true, onclick: envoyer }, "Envoyer ce texte"), second("Reformuler", reprendre)));
+}
+/* Avant toute saisie sur un agent, un annuaire vide se dit : aucun nom ne serait reconnu. */
+function alerteAnnuaire(ctx) {
+  return ctx.annuaire && ctx.identites?.length === 0 &&
+    h("p", { class: "intro alerte" }, "L’annuaire de cet appareil est vide. Aucun nom d’agent ne serait reconnu ni remplacé. Écris seulement son code, comme A07.");
+}
+
 /* ---------- Formulaires ---------- */
 export function fenetreReporter(ctx, t) {
   const { aujourdhui, journee } = ctx.m, avance = journee?.date > aujourdhui;
@@ -65,41 +132,46 @@ export function fenetreReporter(ctx, t) {
     alerte.textContent = !t.echeance ? "" : (apres ? "C’est après l’échéance du " : "L’échéance reste le ") + longue(t.echeance) + (apres ? ", qui ne change pas." : ".");
   }
   c.addEventListener("input", maj);
-  ouvrir("Reporter à quelle date ?", intro(t.titre),
+  ouvrir("Reporter à quelle date ?", intro(titreLocal(ctx, t)),
     formulaire(() => { const date = c.value; fermer(); ctx.agir("reporter", t.id, { date }, "Reporté au " + longue(date) + "."); },
       h("div", { class: "rapides" }, rapides), champ("Autre date", c), alerte, valider("Reporter")));
   maj(); rapides[0].focus();
 }
 
-export function fenetreAjouter(ctx) {
+export function fenetreAjouter(ctx, saisi = null, ancienne) {
   const auj = ctx.m.aujourdhui;
-  const titre = h("input", { type: "text", required: true, maxlength: 90, autocomplete: "off", "data-debut": true });
-  const date = h("input", { type: "date", required: true, min: auj, value: auj });
+  const titre = h("input", { type: "text", required: true, maxlength: 90, autocomplete: "off", "data-debut": true, value: saisi?.titre });
+  const date = h("input", { type: "date", required: true, min: auj, value: saisi?.date || auj }), place = h("p", { class: "intro attente", role: "status", "data-avis": true });
   const dom = h("select", {}, h("option", { value: "à classer" }, "Lou choisira"),
     DOMAINES.filter(d => d !== "à classer").map(d => h("option", { value: d }, nomDomaine(d))));
-  ouvrir("Ajouter", formulaire(() => {
+  if (saisi) dom.value = saisi.domaine;
+  ouvrir("Ajouter", alerteAnnuaire(ctx), formulaire(() => {
     if (!texteOk(titre)) return;
-    const d = date.value;
-    fermer();
-    ctx.agir("ajouter", null, { titre: titre.value.trim(), date: d, domaine: dom.value }, d === auj ? "Ajouté pour aujourd’hui." : "Ajouté au " + longue(d) + ".");
-  }, champ("Quoi", titre), champ("Quel jour", date), champ("Rubrique", dom), valider("Ajouter")));
+    const d = date.value, complements = { titre: titre.value.trim(), date: d, domaine: dom.value };
+    transmettre(ctx, { type: "ajouter", ancienne, cible: ancienne?.cible, complements, message: d === auj ? "Ajouté pour aujourd’hui." : "Ajouté au " + longue(d) + "." }, place,
+      () => fenetreAjouter(ctx, complements, ancienne));
+    if (!titre.isConnected || !fenetre().open) titre.value = "";
+  }, champ("Quoi", titre), champ("Quel jour", date), champ("Rubrique", dom), place, valider("Ajouter")));
 }
 
 export const SANS_QUESTION = "Lou n’a pas écrit sa question.";
-export function fenetreDire(ctx, id) {
+export function fenetreDire(ctx, id, saisi = "", ancienne) {
   const litige = ctx.m.vue.decider.find(c => c.action.id === id);
   const taches = [...ctx.m.vue.jour, ...ctx.m.vue.venir];
-  const texte = h("textarea", { required: true, maxlength: 280, rows: 3, placeholder: litige ? null : "Ex. J’ai fait 15 minutes de plus.", "data-debut": true });
-  const apropos = h("select", {}, h("option", { value: "journee" }, "Ma journée en général"), taches.map(t => h("option", { value: t.id }, t.titre)));
+  const texte = h("textarea", { required: true, maxlength: 280, rows: 3, autocomplete: "off", placeholder: litige ? null : "Ex. J’ai fait 15 minutes de plus.", "data-debut": true, value: saisi });
+  const place = h("p", { class: "intro attente", role: "status", "data-avis": true });
+  const apropos = h("select", {}, h("option", { value: "journee" }, "Ma journée en général"), taches.map(t => h("option", { value: t.id }, titreLocal(ctx, t))));
   if (id && id !== "journee") {
-    if (!taches.some(t => t.id === id)) apropos.append(h("option", { value: id }, litige ? "La question de Lou" : ctx.m.vue.titres.get(id) || "Tâche absente de cette journée"));
+    if (!taches.some(t => t.id === id)) apropos.append(h("option", { value: id }, litige ? "La question de Lou" : titreLocal(ctx, id) || "Tâche absente de cette journée"));
     apropos.value = id;
   }
-  ouvrir(litige ? "Répondre à Lou" : "Dire à Lou", intro(litige ? litige.question || SANS_QUESTION : "Une phrase suffit. Lou la lira à sa prochaine mise à jour."), formulaire(() => {
+  ouvrir(litige ? "Répondre à Lou" : "Dire à Lou", alerteAnnuaire(ctx), intro(litige ? litige.question || SANS_QUESTION : "Une phrase suffit. Lou la lira à sa prochaine mise à jour."), formulaire(() => {
     if (!texteOk(texte)) return;
-    fermer();
-    ctx.agir("noter", apropos.value, { texte: texte.value.trim() }, "Noté.");
-  }, champ("Ta note", texte), champ("À propos de", apropos), valider("Dire à Lou")));
+    const saisie = texte.value.trim(), cible = apropos.value;
+    transmettre(ctx, { type: "noter", ancienne, cible, complements: { texte: saisie }, message: "Noté." }, place, () => fenetreDire(ctx, cible, saisie, ancienne));
+    if (!texte.isConnected || !fenetre().open) texte.value = "";
+  }, champ("Ta note", texte), champ("À propos de", apropos), place, valider("Dire à Lou")));
+  texte.setSelectionRange(saisi.length, saisi.length);
 }
 
 /* ---------- Détails ---------- */
@@ -127,8 +199,9 @@ function blocRecette(t) {
     bloc("Déjà chez toi", r.stock), bloc("À acheter", r.acheter), bloc("Matériel", r.materiel), bloc("Recette", r.etapes, "ol"));
 }
 
-export function fenetreDetail(ctx, t) {
-  const j = ctx.m.journee, g = gestes(t), p = [];
+/* plus : faits propres à la rubrique d’origine, montrés en premier. */
+export function fenetreDetail(ctx, t, plus = []) {
+  const j = ctx.m.journee, g = gestes(t), p = [...plus];
   const etapes = j ? j.objectifs.flatMap(o => o.etapes) : [], tous = j ? [...j.elements, ...j.a_venir] : [];
   const e = etapes.find(x => x.id === t.etape) || etapes.find(x => x.prochaine_action && x.prochaine_action.tache === t.id);
   const rdv = t.depart_pour && tous.find(x => x.id === t.depart_pour), dep = tous.find(x => x.depart_pour === t.id);
@@ -138,7 +211,7 @@ export function fenetreDetail(ctx, t) {
   if (t.statut !== "prévu") p.push(["État", nomStatut(t)]);
   if (t.echeance) p.push(["Échéance", longue(t.echeance)]);
   if (t.total !== undefined) p.push(["Total", String(t.total)]);
-  if (rdv) p.push(["Pour", rdv.titre]);
+  if (rdv) p.push(["Pour", titreLocal(ctx, rdv)]);
   const lieu = t.lieu || (rdv && rdv.lieu), prendre = t.a_prendre.length ? t.a_prendre : (rdv || dep || t).a_prendre;
   if (lieu) p.push(["Lieu", lieu]);
   if (prendre.length) p.push(["À prendre", prendre.join(", ")]);
@@ -148,7 +221,7 @@ export function fenetreDetail(ctx, t) {
   if (e && !t.recette) p.push(["Étape", e.titre], ...bilan(ctx, e));
   p.push(["Source", sourceTexte(ctx, t)]);
   const annulable = t.coche || t.inverse || t.report || t.ajout;
-  ouvrir(t.titre,
+  ouvrir(titreLocal(ctx, t),
     g.question && intro("Lou attend ta réponse."),
     t.souplesse === "fixe" && !g.reporter && intro("Horaire fixe. Pour le changer, dis-le à Lou."),
     t.recette && g.cocher && intro("Cocher confirme cette préparation : Lou ajustera les stocks. Dis-lui si tu as changé un ingrédient."),

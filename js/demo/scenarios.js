@@ -1,4 +1,5 @@
 /* TOUT EST FICTIF. Journées et actions au format de docs/FORMAT-v3.md. */
+import { annuaireDense, lotA, lotDense } from "./lot-a.js";
 const J = "2030-04-09", MATIN = "T07:50:00+02:00";
 const fichier = j => ({ nom: j.date, contenu: JSON.stringify(j) });
 const action = a => ({ nom: a.id, contenu: JSON.stringify({ source: "Démo", base: J + MATIN, ...a }) });
@@ -108,8 +109,22 @@ function abimee() {
   return j;
 }
 
+/* Une rubrique cassée, une absente : le plan et la troisième doivent rester utilisables. */
+function rubriquesAbimees() {
+  const j = lotA(normale());
+  j.rubriques.agenda.evenements.push({ calendrier: "inconnu", debut: "?" });
+  delete j.rubriques.travail;
+  return j;
+}
+
 const NOW = J + "T08:05:00+02:00";
 export const SCENARIOS = {
+  chargee: { nom: "Semaine chargée, conflit et séance replacée", maintenant: NOW, journees: () => [fichier(lotA(normale()))] },
+  sanspro: { nom: "Agenda pro non reçu", maintenant: NOW, journees: () => [fichier(lotA(normale(), false))] },
+  dense: { nom: "Mois chargé, 60 agents, agenda pro partiel", maintenant: NOW, journees: () => [fichier(lotDense(normale()))], annuaire: annuaireDense },
+  sansnoms: { nom: "Annuaire vide", maintenant: NOW, journees: () => [fichier(lotA(normale()))], annuaire: [] },
+  rubriques: { nom: "Agenda abîmé, 113 non reçu", maintenant: NOW, abime: true, journees: () => [fichier(rubriquesAbimees())] },
+  perime: { nom: "Rubriques d’un plan trop ancien", maintenant: "2030-04-27T18:20:00+02:00", journees: () => [fichier(lotA(normale()))] },
   normale: { nom: "Journée normale", maintenant: NOW, journees: () => [fichier(normale())] },
   hier: { nom: "Dernier plan d’hier", maintenant: "2030-04-10T08:05:00+02:00", journees: () => [fichier(normale())] },
   aucune: { nom: "Aucune journée reçue", maintenant: NOW, journees: () => [] },

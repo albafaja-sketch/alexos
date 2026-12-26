@@ -1,8 +1,8 @@
 export const RUBRIQUES = {
   aujourdhui: { nom: "Aujourd’hui" },
-  agenda: { nom: "Agenda", mot: "Les rendez-vous du jour et les prochains sont déjà dans Aujourd’hui." },
-  travail: { nom: "113", mot: "Il y aura ici un lien vers l’outil de suivi et des actions sans aucun nom." },
-  cnam: { nom: "CNAM", mot: "Il y aura ici les révisions faites, les examens et les prochaines reprises." },
+  agenda: { nom: "Agenda" },
+  travail: { nom: "113" },
+  cnam: { nom: "CNAM" },
   sport: { nom: "Sport", mot: "Il y aura ici les séances prévues par Garmin et celles réalisées." },
   cuisine: { nom: "Cuisine", mot: "Il y aura ici les menus et les courses." },
   maison: { nom: "Maison", mot: "Il y aura ici l’entretien et le rangement, pièce par pièce." },

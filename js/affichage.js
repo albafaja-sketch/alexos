@@ -1,39 +1,43 @@
+import { titreLocal } from "./identites.js";
 /* Rendu de la page à partir du modèle préparé par app.js. Aucune décision du journal n'est prise ici. */
 import { h, ic, faits } from "./dom.js";
 import { NON_VERIFIE, courte, dateFr, duree, ecartJours, heureFr, jourDe, lecture, longue, plusJours, plusMinutes } from "./dates.js";
 import { gestes } from "./format.js";
 import { RUBRIQUES, nomDomaine } from "./rubriques.js";
 import { nonFait } from "./mots.js";
-import { bilan, fenetreBilan, fenetreDetail, fenetreDire, fenetreReporter, nomStatut, SANS_QUESTION, seances } from "./fenetres.js";
+import { fenetreAjouter, bilan, fenetreBilan, fenetreDetail, fenetreDire, fenetreReporter, nomStatut, SANS_QUESTION, seances } from "./fenetres.js";
 
 const ouverts = new Set();
-const depliant = (cle, attrs, ...enfants) => h("details", { ...attrs, open: ouverts.has(cle), ontoggle: ev => { ev.target.open ? ouverts.add(cle) : ouverts.delete(cle); } }, ...enfants);
-const repli = (cle, nom, nombre, liste) => depliant(cle, { class: "attendre" },
+export const depliant = (cle, attrs, ...enfants) => h("details", { ...attrs, open: ouverts.has(cle), ontoggle: ev => { ev.target.open ? ouverts.add(cle) : ouverts.delete(cle); } }, ...enfants);
+export const repli = (cle, nom, nombre, liste) => depliant(cle, { class: "attendre" },
   h("summary", { "data-fk": cle }, h("span", { class: "gros" }, nom), h("span", { class: "etat" }, String(nombre)), ic("chevron")), liste);
 
 const ETATS = { "à envoyer": "En attente d’envoi", "envoyée": "Envoyé, en attente de Lou", "à vérifier": "À vérifier dans l’historique" };
-const etatDe = (ctx, a) => ETATS[ctx.m.vue.parId.get(a.id).etat];
-const boutonAnnuler = (ctx, a, nom) => h("button", { type: "button", class: "lien", "aria-label": nom, "data-fk": "annuler-" + a.id, onclick: () => ctx.annuler(a) }, "Annuler");
-const enAttente = t => t.coche || t.inverse || t.report || t.ajout;
+export const etatDe = (ctx, a) => ETATS[ctx.m.vue.parId.get(a.id).etat];
+export const boutonAnnuler = (ctx, a, nom) => h("button", { type: "button", class: "lien", "aria-label": nom, "data-fk": "annuler-" + a.id, onclick: () => ctx.annuler(a) }, "Annuler");
+export const enAttente = t => t.coche || t.inverse || t.report || t.ajout;
 const parDate = (a, b) => (a.date + (a.heure || "99")).localeCompare(b.date + (b.heure || "99"));
 
 /* ---------- Lignes de la journée ---------- */
-function limite(t, ref) {
+export function limite(t, ref) {
   const n = ecartJours(ref, t.echeance);
   return n < 0 ? "Échéance dépassée" : n === 0 ? "À finir ce jour" : n < 7 ? "Avant " + dateFr(t.echeance, { weekday: "long" }) + " soir" : "Avant le " + dateFr(t.echeance, { day: "numeric", month: "long" });
 }
-function marque(ctx, t, g) {
+export function marque(ctx, t, g) {
   const annulable = t.coche || t.cocheTraitee, fait = t.statut === "fait";
   if (g.cocher || (fait && annulable)) {
     /* La case ne bouge qu'une fois l'action gardée : le geste est bloqué, puis la page est redessinée. */
-    return h("input", { type: "checkbox", class: "coche", checked: fait, "aria-label": "Fait : " + t.titre, "data-fk": "coche-" + t.id,
+    return h("input", { type: "checkbox", class: "coche", checked: fait, "aria-label": "Fait : " + titreLocal(ctx, t), "data-fk": "coche-" + t.id,
       onclick: ev => { ev.preventDefault(); setTimeout(() => fait ? ctx.annuler(annulable) : ctx.cocher(t)); } });
   }
   if (fait) return h("span", { class: "coche faite", role: "img", "aria-label": "Fait" });
   return h("span", { class: "point" + (g.question || t.minutes === 0 || t.total !== undefined ? " info" : ""), "aria-hidden": "true" });
 }
-function ligne(ctx, t, genre) {
-  const g = gestes(t), ref = ctx.m.vue.ref, attente = enAttente(t), infos = [];
+export const notesDe = (ctx, t) => (ctx.m.vue.notes.get(t.id) || []).map(a => h("div", { class: "note" },
+  h("span", {}, "« " + a.texte + " » ", h("span", { class: "attente" }, etatDe(ctx, a))), boutonAnnuler(ctx, a, "Annuler la note")));
+/* titre et plus : libellé et faits locaux d’une rubrique, toujours en nœuds texte. */
+export function ligne(ctx, t, genre, { titre = titreLocal(ctx, t), conflit = false, plus = [], ref = ctx.m.vue.ref } = {}) {
+  const g = gestes(t), attente = enAttente(t), infos = [];
   if (genre === "fil" && t.minutes) infos.push(duree(t.minutes));
   if (genre === "echeances") infos.push(t.total !== undefined ? "Total seul" : limite(t, ref));
   if (t.lieu) infos.push(t.lieu);
@@ -46,25 +50,39 @@ function ligne(ctx, t, genre) {
     : genre === "echeances" ? dateFr(t.echeance, Math.abs(ecartJours(ref, t.echeance)) < 7 ? { weekday: "short", day: "numeric" } : { day: "numeric", month: "short" })
     : t.minutes === NON_VERIFIE || !t.minutes ? "" : duree(t.minutes);
   const statut = !["prévu", "fait"].includes(t.statut) && nomStatut(t);
-  const outil = (classe, icone, nom, fenetre, onclick) => h("button", { type: "button", class: classe, "data-fk": "agir-" + t.id, "aria-label": nom + " : " + t.titre, "aria-haspopup": fenetre && "dialog", onclick }, ic(icone), h("span", {}, nom));
+  const outil = (classe, icone, nom, fenetre, onclick) => h("button", { type: "button", class: classe, "data-fk": "agir-" + t.id, "aria-label": nom + " : " + titreLocal(ctx, t), "aria-haspopup": fenetre && "dialog", onclick }, ic(icone), h("span", {}, nom));
   return h("li", { class: "ligne" + (t.statut === "fait" ? " fait" : "") + (t.souplesse === "fixe" ? " fixe" : "") },
     h("span", { class: "quand" }, quand),
     marque(ctx, t, g),
-    h("button", { type: "button", class: "sujet", "data-fk": "sujet-" + t.id, "aria-haspopup": "dialog", onclick: () => fenetreDetail(ctx, t) },
-      h("strong", {}, t.total !== undefined ? t.titre + " : " + t.total : t.titre),
+    h("button", { type: "button", class: "sujet", "data-fk": "sujet-" + t.id, "aria-haspopup": "dialog", onclick: () => fenetreDetail(ctx, t, plus) },
+      h("strong", {}, t.total !== undefined ? titre + " : " + t.total : titre),
       h("small", {}, h("span", { class: "tag d-" + (t.domaine === "à classer" ? "autre" : t.domaine) }, nomDomaine(t.domaine)),
+        conflit && h("span", { class: "tag statut" }, "Conflit"),
         statut && h("span", { class: "tag statut" }, statut), infos.length > 0 && h("span", {}, infos.join(" · "))),
       attente && h("small", { class: "attente" }, (t.inverse ? "Annulation : " : "") + etatDe(ctx, attente))),
     attente ? outil("doux", "annuler", "Annuler", false, () => ctx.annuler(attente))
       : g.question ? outil("doux", "dire", "Dire à Lou", true, () => fenetreDire(ctx, t.id))
       : g.reporter && outil("doux secondaire", "reporter", "Reporter", true, () => fenetreReporter(ctx, t)),
-    (ctx.m.vue.notes.get(t.id) || []).map(a => h("div", { class: "note" },
-      h("span", {}, "« " + a.texte + " » ", h("span", { class: "attente" }, etatDe(ctx, a))), boutonAnnuler(ctx, a, "Annuler la note"))));
+    notesDe(ctx, t));
 }
 
 /* ---------- Ouverture ---------- */
+/* Ce qui empêche la lecture ou l’envoi, dit de la même façon dans toutes les rubriques. */
+export function soucis(m) {
+  const notes = [];
+  if (m.connexion === "hors-ligne") notes.push((m.lue_le ? "Hors ligne. Copie récupérée " + lecture(m.lue_le, m.aujourdhui) + "." : "Hors ligne, et aucune copie sur cet appareil.") + " Tes actions restent ici et partiront au retour de la connexion.");
+  if (m.connexion === "accès") notes.push("Accès refusé par le dépôt. " + (m.appareil ? "La clé est absente, expirée ou refusée. " : "") + "Ta copie et tes actions sont gardées sur cet appareil.");
+  if (m.connexion === "introuvable") notes.push("Dépôt introuvable, ou invisible pour cette clé. Ta copie et tes actions sont gardées sur cet appareil.");
+  if (m.connexion === "écriture") notes.push("La clé lit le dépôt mais ne peut pas y écrire. Tes actions restent ici. Donne-lui le droit « Contents » en lecture et écriture.");
+  if (m.connexion === "limite") notes.push("GitHub demande une pause" + (m.reprise ? ", jusque vers " + heureFr(m.reprise) : "") + ". Tes actions restent ici.");
+  if (m.connexion === "occupé") notes.push("Le dépôt était occupé. Tes actions partiront à la prochaine actualisation.");
+  if (m.connexion === "erreur") notes.push("La lecture a échoué. Ta copie et tes actions sont gardées sur cet appareil.");
+  if (!m.stockage) notes.push("Cet appareil refuse l’enregistrement : aucune action ne peut être gardée pour l’instant.");
+  if (m.vue?.attente.some(c => c.bloque)) notes.push("Envoi bloqué sur cet appareil. Dans Aujourd’hui, ouvre « En attente de Lou » pour corriger ou annuler.");
+  return notes;
+}
 function ouverture(ctx) {
-  const { m } = ctx, j = m.journee, notes = [];
+  const { m } = ctx, j = m.journee, notes = soucis(m);
   let titre, sous = null;
   if (m.premiere) { titre = longue(m.aujourdhui); sous = "Lecture de la journée…"; }
   else if (!j) { titre = "Aucune journée reçue"; sous = "Nous sommes le " + longue(m.aujourdhui) + ". Tu peux déjà ajouter une tâche ou laisser une note, elles attendront Lou."; }
@@ -72,19 +90,11 @@ function ouverture(ctx) {
   else if (m.ecart === "future") { titre = "Journée d’un autre jour"; sous = "Lou a publié le " + longue(j.date) + " " + j.date.slice(0, 4) + ", mais nous sommes le " + longue(m.aujourdhui) + "."; }
   else titre = longue(j.date);
 
-  if (m.connexion === "hors-ligne") notes.push((m.lue_le ? "Hors ligne. Copie récupérée " + lecture(m.lue_le, m.aujourdhui) + "." : "Hors ligne, et aucune copie sur cet appareil.") + " Tes actions restent ici et partiront au retour de la connexion.");
-  if (m.connexion === "accès") notes.push("Accès refusé par le dépôt. " + (m.appareil ? "La clé est absente, expirée ou refusée. " : "") + "Ta copie et tes actions sont gardées sur cet appareil.");
-  if (m.connexion === "introuvable") notes.push("Dépôt introuvable, ou invisible pour cette clé. Ta copie et tes actions sont gardées sur cet appareil.");
-  if (m.connexion === "écriture") notes.push("La clé lit le dépôt mais ne peut pas y écrire. Tes actions restent ici. Donne-lui le droit « Contents » en lecture et écriture.");
-  if (m.connexion === "limite") notes.push("GitHub demande une pause" + (m.reprise ? ", jusque vers " + heureFr(m.reprise) : "") + ". Tes actions restent ici.");
-  if (m.connexion === "occupé") notes.push("Le dépôt était occupé. Tes actions partiront à la prochaine actualisation.");
   if (m.rappel) notes.push(m.rappel);
   const cle = m.appareil && (m.rappel || ["accès", "introuvable", "écriture"].includes(m.connexion));
-  if (m.connexion === "erreur") notes.push("La lecture a échoué. Ta copie et tes actions sont gardées sur cet appareil.");
   if (m.illisible) notes.push("La publication « " + m.illisible + " » est illisible. Lou doit la refaire." + (j ? " Voici la dernière journée lisible." : ""));
   if (m.alertes.length) notes.push(m.alertes.join(" ") + " Le reste est affiché.");
   if (m.conflit) notes.push("Une action porte un identifiant déjà pris dans le dépôt. Elle reste ici et n’est pas renvoyée.");
-  if (!m.stockage) notes.push("Cet appareil refuse l’enregistrement : aucune action ne peut être gardée pour l’instant.");
 
   return [h("div", { class: "ouverture" }, m.etiquette && h("span", { class: "etiquette" }, m.etiquette),
     h("h1", { id: "titre", tabindex: "-1" }, titre), sous && h("p", { class: "sous" }, sous),
@@ -103,7 +113,7 @@ function depart(ctx) {
   const { d, r } = suivant, lieu = r.lieu || d.lieu, prendre = d.a_prendre.length ? d.a_prendre : r.a_prendre;
   return h("div", { class: "depart verre" },
     h("div", {}, h("h2", {}, m.ecart ? "Départ prévu" : "Partir à", " ", h("span", { class: "heure" }, heureFr(d.heure)))),
-    h("div", {}, h("p", { class: "lieu" }, r.titre + (r.heure ? " à " + heureFr(r.heure) : "")), lieu && h("p", {}, lieu),
+    h("div", {}, h("p", { class: "lieu" }, titreLocal(ctx, r) + (r.heure ? " à " + heureFr(r.heure) : "")), lieu && h("p", {}, lieu),
       d.minutes > 0 && h("p", {}, duree(d.minutes) + " de trajet, arrivée " + heureFr(plusMinutes(d.heure, d.minutes)))),
     prendre.length > 0 && h("p", { class: "prendre" }, "À prendre : " + prendre.join(", ")));
 }
@@ -113,17 +123,18 @@ const QUOI = {
   cocher: () => "Fait", reporter: a => "Reporté au " + courte(a.date), ajouter: a => "Ajouté au " + courte(a.date),
   retirer: () => "Retiré", noter: a => "« " + a.texte + " »"
 };
-function decrire(v, a) {
+function decrire(ctx, a) {
+  const v = ctx.m.vue;
   if (a.type === "annuler") {
-    const c = v.parId.get(a.cible), d = c && c.action.type !== "annuler" && decrire(v, c.action);
+    const c = v.parId.get(a.cible), d = c && c.action.type !== "annuler" && decrire(ctx, c.action);
     return { nom: d ? d.nom : "Une action précédente", quoi: "Annulation" + (d ? " de : " + d.quoi : "") };
   }
   const litige = a.type === "noter" && v.parId.get(a.cible);
-  if (litige) return { nom: decrire(v, litige.action).nom, quoi: "Ta réponse : " + QUOI.noter(a) };
-  return { nom: a.type === "ajouter" ? a.titre : a.cible === "journee" ? "Ma journée" : v.titres.get(a.cible) || "Tâche absente de cette journée", quoi: QUOI[a.type](a) };
+  if (litige) return { nom: decrire(ctx, litige.action).nom, quoi: "Ta réponse : " + QUOI.noter(a) };
+  return { nom: a.type === "ajouter" ? a.titre : a.cible === "journee" ? "Ma journée" : titreLocal(ctx, a.cible) || "Tâche absente de cette journée", quoi: QUOI[a.type](a) };
 }
 function rang(ctx, c, etat, bouton) {
-  const d = decrire(ctx.m.vue, c.action);
+  const d = decrire(ctx, c.action);
   return h("li", {}, h("span", {}, d.nom, h("small", {}, d.quoi), etat && h("small", { class: "attente" }, etat)), bouton && bouton(d.nom));
 }
 const rangAnnulable = (ctx, c, etat, permis) => rang(ctx, c, etat, permis && (nom => boutonAnnuler(ctx, c.action, "Annuler : " + nom)));
@@ -139,7 +150,12 @@ function decider(ctx) {
 function attente(ctx) {
   const l = ctx.m.vue.attente;
   if (!l.length) return null;
-  const liste = h("ul", { class: "rangs file" }, l.map(c => rangAnnulable(ctx, c, ETATS[c.etat], c.etat !== "à vérifier")));
+  const liste = h("ul", { class: "rangs file" }, l.map(c => c.bloque
+    ? rang(ctx, c, "Envoi bloqué sur cet appareil. Vérifie les noms et les codes.", nom => h("span", { class: "paire" },
+      h("button", { type: "button", class: "lien", onclick: () => c.action.type === "ajouter"
+        ? fenetreAjouter(ctx, c.action, c.action) : fenetreDire(ctx, c.action.cible, c.action.texte, c.action) }, "Corriger"),
+      boutonAnnuler(ctx, c.action, "Annuler : " + nom)))
+    : rangAnnulable(ctx, c, ETATS[c.etat], c.etat !== "à vérifier")));
   /* Sur écran étroit, au-delà de deux, la liste se replie pour laisser la place à la journée. */
   return !ctx.large && l.length > 2 ? repli("attente", "En attente de Lou", l.length, liste)
     : h("section", {}, h("h2", {}, "En attente de Lou"), liste);
@@ -197,7 +213,8 @@ function venir(ctx) {
     const e = o.etapes.find(x => x.date > j.date && x.statut !== "fait");
     return e && !connues.has(e.id) && { ...e, sous: o.titre };
   }).filter(Boolean);
-  const l = [...m.vue.venir, ...suivantes].sort(parDate);
+  const horizon = plusJours(m.aujourdhui, 7);
+  const l = [...m.vue.venir, ...suivantes].filter(t => t.domaine !== "travail" || (t.date <= horizon && (!t.echeance || t.echeance <= horizon))).sort(parDate);
   if (!l.length) return j ? h("section", {}, h("h2", {}, "À venir"), h("p", { class: "rien" }, "Rien de prévu.")) : null;
   const rangVenir = v => {
     const a = enAttente(v);
@@ -205,8 +222,8 @@ function venir(ctx) {
     const annee = v.date.slice(0, 4) !== m.aujourdhui.slice(0, 4) ? " " + v.date.slice(0, 4) : "";
     return h("li", {}, h("time", { datetime: v.date }, v.date === m.aujourdhui ? "Aujourd’hui" : courte(v.date) + annee),
       h("button", { type: "button", class: "ouvrir", "aria-haspopup": "dialog", "data-fk": "venir-" + v.id, onclick: () => v.sous ? fenetreBilan(ctx, v) : fenetreDetail(ctx, v) },
-        v.titre, sous && h("small", {}, sous), a && h("small", { class: "attente" }, (v.inverse ? "Annulation : " : "") + etatDe(ctx, a))),
-      a && boutonAnnuler(ctx, a, "Annuler : " + v.titre));
+        titreLocal(ctx, v), sous && h("small", {}, sous), a && h("small", { class: "attente" }, (v.inverse ? "Annulation : " : "") + etatDe(ctx, a))),
+      a && boutonAnnuler(ctx, a, "Annuler : " + titreLocal(ctx, v)));
   };
   const max = ctx.large ? 6 : 5, tete = l.length > max + 1 ? l.slice(0, max) : l, reste = l.slice(tete.length);
   return h("section", {}, h("h2", {}, "À venir"), h("div", { class: "carte" }, h("ul", { class: "rangs venir" }, tete.map(rangVenir)),
@@ -218,15 +235,20 @@ const minuscule = t => /^.[a-zà-ÿ]/.test(t) ? t[0].toLowerCase() + t.slice(1) 
 function objectif(ctx) {
   const { m } = ctx, j = m.journee, o = j && j.objectifs.find(x => x.id === j.objectif_affiche);
   if (!o) return null;
-  const finies = o.etapes.filter(e => e.statut === "fait").length, suite = o.etapes.find(e => e.date >= m.aujourdhui && e.statut !== "fait");
+  const tacheDe = e => [...m.vue.taches.values()].find(t => t.etape === e.id);
+  const etapes = o.etapes.map(e => {
+    const t = tacheDe(e);
+    return t?.inverse && t.statut !== "fait" ? { ...e, statut: "prévu" } : e;
+  });
+  const finies = etapes.filter(e => e.statut === "fait").length, suite = etapes.find(e => e.date >= m.aujourdhui && e.statut !== "fait");
   const resume = [o.etapes.length ? finies + (finies > 1 ? " étapes sur " : " étape sur ") + o.etapes.length : nomStatut(o), suite && "ensuite : " + minuscule(suite.titre)].filter(Boolean).join(", ");
   const general = [o.date && ["Pour le", longue(o.date)], ["Durée prévue", duree(o.minutes)], o.reel.length && ["Réel", seances(o)], o.reste && ["Reste", o.reste], o.prochaine_action && ["Prochaine action", o.prochaine_action.texte]].filter(Boolean);
   return h("section", {}, h("h2", {}, "Objectif"), depliant("but", { class: "but" },
     h("summary", { "data-fk": "but" }, h("span", {}, h("strong", {}, o.titre), h("small", {}, resume),
-      o.etapes.length > 0 && h("span", { class: "jauge", "aria-hidden": "true" }, o.etapes.map(e => h("i", { class: JALON[e.statut] })))), ic("chevron")),
-    h("ul", { class: "rangs" }, h("li", { class: "general" }, faits(general)), o.etapes.map(e => {
-      const t = [...m.vue.jour, ...m.vue.venir].find(x => x.etape === e.id), infos = bilan(ctx, e);
-      const etat = t && t.coche ? "Fait, en attente" : t && t.report ? courte(t.report.date) + ", en attente"
+      o.etapes.length > 0 && h("span", { class: "jauge", "aria-hidden": "true" }, etapes.map(e => h("i", { class: JALON[e.statut] })))), ic("chevron")),
+    h("ul", { class: "rangs" }, h("li", { class: "general" }, faits(general)), etapes.map(e => {
+      const t = tacheDe(e), infos = bilan(ctx, e);
+      const etat = t?.inverse ? "Annulation en attente" : t && t.coche ? "Fait, en attente" : t && t.report ? courte(t.report.date) + ", en attente"
         : e.statut !== "prévu" ? nomStatut(e) : e.date === m.aujourdhui ? "Aujourd’hui" : e.date ? courte(e.date) : "";
       if (t && t.coche) infos.splice(1, 0, ["Déclaré", "Tâche faite, en attente de Lou"]);
       if (t && t.report) infos.splice(1, 0, ["Reporté", longue(t.report.date) + ", en attente de Lou"]);
@@ -235,14 +257,16 @@ function objectif(ctx) {
     }))));
 }
 
-function pied(ctx) {
-  const { m } = ctx, j = m.journee;
-  const vieux = j ? j.sources.filter(s => s.lu_le === NON_VERIFIE || jourDe(s.lu_le) < m.aujourdhui).length : 0;
+/* propres : sources d’une rubrique, avec leur période. Sans elles, toutes les sources du plan. */
+export function pied(ctx, propres) {
+  const { m } = ctx, j = m.journee, sources = propres || j?.sources;
+  const periode = s => s.du ? ", du " + dateFr(s.du, { day: "numeric", month: "long" }) + " au " + dateFr(s.au, { day: "numeric", month: "long" }) : "";
+  const vieux = j ? sources.filter(s => s.lu_le === NON_VERIFIE || jourDe(s.lu_le) < m.aujourdhui).length : 0;
   return h("footer", { class: "pied" }, j && depliant("src", {}, h("summary", { "data-fk": "src" },
     h("span", {}, "Mis à jour par Lou " + lecture(j.publie_le, m.aujourdhui) + (vieux ? " · " + vieux + (vieux > 1 ? " sources plus anciennes" : " source plus ancienne") : "")), ic("chevron")),
   h("ul", { class: "sources" }, h("li", {}, "Plan de Lou : publié " + lecture(j.publie_le, m.aujourdhui)),
     m.lue_le && h("li", {}, "Récupéré sur cet appareil : " + lecture(m.lue_le, m.aujourdhui)),
-    j.sources.map(s => h("li", {}, s.nom + " : " + (s.lu_le === NON_VERIFIE ? s.lu_le : "dernière lecture " + lecture(s.lu_le, m.aujourdhui)))),
+    sources.map(s => h("li", {}, s.nom + " : " + (s.lu_le === NON_VERIFIE ? s.lu_le : "dernière lecture " + lecture(s.lu_le, m.aujourdhui)) + periode(s))),
     m.ignores > 0 && h("li", {}, "Ancien format : " + m.ignores + (m.ignores > 1 ? " fichiers laissés de côté" : " fichier laissé de côté")))),
   h("button", { type: "button", class: "doux", "data-fk": "actualiser", onclick: () => ctx.actualiser(true) }, "Actualiser"),
   m.appareil && h("button", { type: "button", class: "doux", "data-fk": "appareil", "aria-haspopup": "dialog", onclick: ctx.appareil }, "Cet appareil"));

@@ -94,7 +94,7 @@ export function fenetreAppareil(ctx, outils) {
 function fenetreDeconnexion(ctx, { appareil, archives, recharger }) {
   const n = ctx.nonEnvoyees(), reste = n > 1 ? n + " actions non envoyées" : "une action non envoyée";
   async function deconnecter(tout) {
-    try { await appareil.oublier(); if (tout) { ctx.effacerCopie(); await archives.effacer(); } }
+    try { await appareil.oublier(); if (tout) { await ctx.annuaire?.effacer(); ctx.effacerCopie(); await archives.effacer(); } }
     catch { dire("La déconnexion n’est pas complète. Réessaie."); return; }
     fermer(); recharger();
   }

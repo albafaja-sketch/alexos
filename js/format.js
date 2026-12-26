@@ -2,6 +2,8 @@
    Rien d'illisible n'arrive à l'écran, rien n'est inventé, et chaque mise à l'écart produit une alerte. */
 import { NON_VERIFIE, dateValide, heureValide, instantValide } from "./dates.js";
 
+import { lireRubriques } from "./sections.js";
+
 export const DOMAINES = ["agenda", "travail", "cnam", "sport", "cuisine", "maison", "animaux", "administratif", "finances", "photo", "à classer"];
 const STATUTS = ["prévu", "partiel", "fait", "non fait", NON_VERIFIE, "à replacer"];
 const SOUPLESSES = ["fixe", "important", "souple"];
@@ -63,8 +65,8 @@ export function gestes(t) {
   return {
     question: question && t.souplesse !== "fixe" && t.total === undefined,
     cocher: ouvert && permis.includes("cocher"),
-    reporter: ouvert && permis.includes("reporter"),
-    retirer: ouvert && !question && t.souplesse !== "fixe" && t.total === undefined && (t.minutes !== 0 || permis.length > 0)
+    reporter: ouvert && (permis.includes("reporter") || (t.domaine === "travail" && permis.includes("cocher"))),
+    retirer: t.domaine !== "travail" && ouvert && !question && t.souplesse !== "fixe" && t.total === undefined && (t.minutes !== 0 || permis.length > 0)
   };
 }
 
@@ -111,8 +113,9 @@ export function lireJournee(brut, nom) {
   }
   if (!instantValide(x.publie_le)) alertes.push("L’heure de publication est illisible.");
 
+  const rubriques = lireRubriques(x.rubriques, [...elements, ...a_venir], objectifs, alertes);
   return { ok: true, alertes: [...new Set(alertes)], journee: {
-    date: x.date, publie_le: instantOu(x.publie_le), mot: texte(x.mot) || "", sources, elements, a_venir, objectifs,
+    date: x.date, publie_le: instantOu(x.publie_le), rubriques, mot: texte(x.mot) || "", sources, elements, a_venir, objectifs,
     objectif_affiche: texte(x.objectif_affiche), resultats, resultatsLisibles
   } };
 }

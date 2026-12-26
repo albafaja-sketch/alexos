@@ -59,17 +59,18 @@ export function classer(actions, { index, complet, envois = new Map(), auDepot =
   return actions.map(action => {
     const r = index.get(action.id), envoi = envois.get(action.id), depose = auDepot.has(action.id) || (envoi && envoi.etat === "envoyé");
     let etat;
-    if (r) etat = r.etat === "illisible" ? "à vérifier" : r.etat;
-    else if (envoi && envoi.etat === "conflit") etat = "à vérifier";
+    if (envoi?.etat === "conflit") etat = "à vérifier";
+    else if (envoi?.etat === "bloque") etat = "à envoyer";
+    else if (r) etat = r.etat === "illisible" ? "à vérifier" : r.etat;
     else if ((envoi || depose) && !complet && !(envoi && envoi.vu && envoi.vu === publie)) etat = "à vérifier";
     else etat = depose ? "envoyée" : "à envoyer";
-    return { action, etat, date: r ? r.date : null, question: r && r.question || null };
+    return { action, etat, ...(envoi?.etat === "bloque" ? { bloque: true } : {}), date: r ? r.date : null, question: r && r.question || null };
   });
 }
 
 /* Actions à déposer : gardées ici, absentes du dépôt, sans décision. L'ordre chronologique
    place toujours une action avant son annulation. */
-export const aDeposer = (classees, locales) => classees.filter(c => c.etat === "à envoyer" && locales.has(c.action.id)).map(c => c.action);
+export const aDeposer = (classees, locales) => classees.filter(c => !c.bloque && c.etat === "à envoyer" && locales.has(c.action.id)).map(c => c.action);
 
 function neutralisations(classees) {
   const par = new Map();
@@ -166,7 +167,7 @@ export function superposer({ journee, journees = [], classees, aujourdhui }) {
   /* Une action et son annulation, toutes deux en attente, ne changent rien : elles partent mais ne s'affichent pas. */
   const visible = c => !annulee(c.action.id) && !(c.action.type === "annuler" && parId.has(c.action.cible) && enCours(parId.get(c.action.cible)));
   return {
-    jour, venir, notes, titres, parId, ref,
+    aujourdhui, jour, venir, taches: new Map([...jour, ...venir].map(t => [t.id, t])), notes, titres, parId, ref,
     attente: classees.filter(c => (enCours(c) || c.etat === "à vérifier") && visible(c)),
     decider: classees.filter(c => c.etat === "à décider" && !annulee(c.action.id)),
     traites: classees.filter(c => (c.etat === "appliqué" || c.etat === "annulé") && c.action.type !== "annuler" && c.date && c.date >= plusJours(ref, -7) && !annuleeEnCours(c, classees, annulee))

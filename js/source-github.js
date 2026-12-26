@@ -1,5 +1,6 @@
 /* Source GitHub, conforme à js/source.js. Lit journees/ et actions/ (format v3), crée seulement dans actions/.
    Quand rien n'a changé, une actualisation coûte un seul appel, conditionnel. */
+import { verifierAction } from "./identites.js";
 import { ErreurSource } from "./source.js";
 import { segment } from "./github.js";
 import { estActionV2, lireAction, lireJournee } from "./format.js";
@@ -19,7 +20,7 @@ const memeContenu = (a, b) => a === b || (analyser(a) !== undefined && JSON.stri
 const idsDecides = t => { const x = analyser(t), r = x && x.resultats; return r && typeof r === "object" && !Array.isArray(r) ? Object.keys(r) : []; };
 
 /* budget : nombre maximal de fichiers lus en une fois. Le reste suit à l'actualisation suivante, sans relire les premiers. */
-export function sourceGithub({ client, proprietaire, depot, branche, archives, budget = 500, attendre = ms => new Promise(ok => setTimeout(ok, ms)) }) {
+export function sourceGithub({ client, proprietaire, depot, branche, archives, annuaire, budget = 500, attendre = ms => new Promise(ok => setTimeout(ok, ms)) }) {
   const racine = `/repos/${segment(proprietaire)}/${segment(depot)}`;
   let refus = null, refusEcriture = null, dernierDepot = -Infinity;
 
@@ -107,7 +108,7 @@ export function sourceGithub({ client, proprietaire, depot, branche, archives, b
         throw x;
       }
     },
-    async deposerAction(action) {
+    async deposerAction(action, accord) {
       if (refusEcriture) throw refusEcriture;
       if (!/^[A-Za-z0-9_-]{1,100}$/.test(action.id)) throw new ErreurSource("conflit", "Identifiant impossible à déposer.");
       const texte = JSON.stringify(action);
@@ -115,6 +116,10 @@ export function sourceGithub({ client, proprietaire, depot, branche, archives, b
         /* GitHub demande au moins une seconde entre deux écritures. */
         const pause = Math.min(2000, Math.max(dernierDepot + 1000 - performance.now(), 1000 * essai));
         if (pause > 0) await attendre(pause);
+        if (annuaire && (action.texte || action.titre)) {
+          try { verifierAction(action, await annuaire.lire(), accord); }
+          catch { throw new ErreurSource("bloque", "Envoi bloqué par le contrôle local."); }
+        }
         dernierDepot = performance.now();
         let r;
         /* Aucune empreinte n'est jointe : GitHub ne peut alors que créer, jamais remplacer. */
