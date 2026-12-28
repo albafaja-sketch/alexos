@@ -74,12 +74,12 @@ export function montrerAccueil(outils) {
   for (const z of [$("barre"), $("lateral"), document.querySelector(".haut-actions")]) z.hidden = true;
   const n = actionsEnReste();
   $("vue").replaceChildren(h("div", { class: "vide" }, ic("aujourdhui"), h("h1", { id: "titre", tabindex: "-1" }, "Aucun dépôt connecté"),
-    h("p", {}, outils.souci || "Connecte cet appareil pour recevoir les journées de Lou, ou regarde la démonstration, avec des données fictives."),
+    h("p", {}, outils.souci || "Connecte cet appareil pour recevoir les journées de Lou."),
     conseillerInstallation(navigator.userAgent, navigator.standalone || matchMedia("(display-mode: standalone)").matches) &&
       h("p", {}, "Sur iPhone, ajoute d’abord cette page à l’écran d’accueil, puis ouvre-la depuis son icône pour te connecter."),
     n > 0 && h("p", { class: "attente" }, (n > 1 ? n + " actions non envoyées sont gardées" : "Une action non envoyée est gardée") + " sur cet appareil. Connecte de nouveau le même dépôt pour les retrouver."),
     h("div", { class: "valider" }, h("button", { type: "button", class: "bouton", onclick: () => fenetreConnexion(outils) }, "Connecter cet appareil"),
-      second("Voir la démonstration", outils.demo))));
+      outils.demo && second("Voir l’essai", outils.demo))));
   document.title = "AlexOS";
 }
 
@@ -87,7 +87,7 @@ export function fenetreAppareil(ctx, outils) {
   const { c, demo } = outils;
   ouvrir("Cet appareil", faits([["Dépôt", c.proprietaire + "/" + c.depot], ["Signature", c.prenom],
     ["Clé", "Chiffrée sur cet appareil"], ["Expiration", c.expiration ? longue(c.expiration) + " " + c.expiration.slice(0, 4) : "Non indiquée"]]),
-  h("div", { class: "valider" }, second("Remplacer la clé", () => fenetreConnexion(outils, c)), second("Voir la démonstration", demo),
+  h("div", { class: "valider" }, second("Remplacer la clé", () => fenetreConnexion(outils, c)), demo && second("Voir l’essai", demo),
     second("Déconnecter cet appareil", () => fenetreDeconnexion(ctx, outils))));
 }
 

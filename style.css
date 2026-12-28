@@ -551,6 +551,57 @@ dialog .faits { margin-top: 16px; }
 .etape-cle .marques { margin-top: 6px; }
 .suite-actions { margin-top: 12px; }
 
+/* Finances. Crème presque blanc, rose poudré et sauge, pour cet écran seulement. */
+body:has(.finances) { --fond: #fbf8f3; --carte: rgba(255, 255, 255, .8); --filet: #eee8e1; --bord: #ddd5cc; background: var(--fond); }
+body:has(.finances) .halos { background: radial-gradient(620px 460px at 100% 0, rgba(243, 214, 220, .5), transparent 70%), radial-gradient(560px 480px at 0 62%, rgba(214, 227, 214, .5), transparent 70%); }
+.finances .releve { margin-top: 16px; padding: 14px 16px; border-radius: 18px; font-size: 14px; }
+.finances .releve h2 { margin: 6px 0 2px; font: 600 17px/1.3 var(--titre); }
+.finances .releve h2:first-child { margin-top: 0; }
+.finances .releve p { color: var(--encre-douce); }
+.finances .releve .avis-releve { margin-top: 8px; color: var(--encre); }
+.finances .releve .valider { margin-top: 12px; }
+.finances .releve .bouton { min-height: 44px; padding: 0 16px; font-size: 14px; }
+.finances .priorites { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 10px; margin-top: 16px; }
+.finances .priorite { padding: 14px 16px; min-width: 0; }
+.finances .priorite h3 { font: 500 14px/1.35 var(--texte); letter-spacing: 0; color: var(--encre-douce); }
+.finances .priorite .montant { display: block; margin: 2px 0; font: 650 26px/1.2 var(--titre); letter-spacing: -.02em; }
+.finances .priorite:first-child .montant { font-size: 32px; }
+.finances .priorite .montant.absent { font-size: 17px; font-weight: 600; letter-spacing: 0; }
+.finances .priorite p { overflow-wrap: anywhere; }
+.finances .priorite .marques { margin-top: 6px; }
+.finances .plis { margin-top: 14px; }
+.finances .deux .plis { margin-top: 14px; }
+.finances .deux .cote { padding-top: 0; margin-top: 0; }
+.finances .plis > summary { min-height: 50px; padding: 0 14px; border-radius: 16px; background: var(--carte); box-shadow: var(--ombre); font-weight: 600; }
+.finances .confirme { background: var(--rose-voile); color: #7f3f4e; }
+.finances .montant { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--encre); overflow-wrap: anywhere; }
+.finances .montant.absent { font-weight: 500; font-size: 13px; color: var(--encre-douce); }
+.finances .echeances summary { gap: 10px; }
+.finances .echeances summary .etat { font-size: 16px; max-width: 142px; }
+.finances .echeances .marques { margin-top: 5px; }
+.finances .apres-liste { margin: 10px 4px 0; }
+.finances .avant-liste { margin: 0 4px 10px; }
+.finances .tas > .discret { padding-bottom: 10px; }
+.finances .chiffres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.finances .chiffre { padding: 14px; min-width: 0; }
+.finances .chiffre.large { grid-column: 1 / -1; }
+.finances .chiffre h3 { font: 500 14px/1.35 var(--texte); letter-spacing: 0; color: var(--encre-douce); }
+.finances .chiffre .montant { display: block; margin: 2px 0 6px; font: 650 19px/1.25 var(--titre); letter-spacing: -.02em; }
+.finances .chiffre.large .montant { font-size: 24px; }
+.finances .chiffre.large:first-child .montant { font-size: 32px; letter-spacing: -.03em; }
+.finances .chiffre .montant.absent, .finances .chiffre.large:first-child .montant.absent { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.finances .date-basse { margin: -4px 0 6px; font-weight: 500; }
+.finances .chiffre .discret { margin-top: 6px; }
+.finances .propositions { display: grid; gap: 10px; }
+.finances .propositions > li { padding: 14px; }
+.finances .trajet { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; margin: 8px 0 4px; }
+.finances .trajet h3 { font: 600 16px/1.35 var(--texte); letter-spacing: 0; min-width: 0; }
+.finances .trajet .montant { font-size: 18px; }
+.finances .non-execute { background: none; color: var(--encre); font-weight: 600; box-shadow: inset 0 0 0 1px var(--encre-douce); }
+.finances .absents li { align-items: center; }
+.finances .attendre .faits { padding-left: 14px; padding-right: 14px; }
+.finances .attendre .valider { margin: 0; padding: 0 14px 14px; }
+
 /* Sur téléphone, le dessin prend toute la largeur de la carte, même dans un groupe. */
 @media (max-width: 639px) {
   .tours { margin: 8px -12px; }
@@ -645,3 +696,41 @@ dialog .faits { margin-top: 16px; }
   summary > .ic { transition: transform .15s; }
   @keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
 }
+
+/* Administratif et Animaux, avec l’espace privé. Mêmes teintes et mêmes blocs que Finances. */
+body:has(.prive) { --fond: #fbf8f3; --carte: rgba(255, 255, 255, .8); --filet: #eee8e1; --bord: #ddd5cc; background: var(--fond); }
+body:has(.prive) .halos { background: radial-gradient(620px 460px at 100% 0, rgba(243, 214, 220, .5), transparent 70%), radial-gradient(560px 480px at 0 62%, rgba(214, 227, 214, .5), transparent 70%); }
+.prive .releve { margin-top: 16px; padding: 14px 16px; border-radius: 18px; font-size: 14px; }
+.prive .releve h2 { margin: 6px 0 2px; font: 600 17px/1.3 var(--titre); }
+.prive .releve h2:first-child { margin-top: 0; }
+.prive .releve p { color: var(--encre-douce); }
+.prive .releve .valider { margin-top: 12px; }
+.prive .releve .bouton { min-height: 44px; padding: 0 16px; font-size: 14px; }
+.prive .avis-prive, .prive .releve .avis-prive { margin-top: 6px; font-size: 14px; color: var(--encre); font-weight: 500; }
+.prive .confirme { background: var(--rose-voile); color: #7f3f4e; }
+.prive .priorites { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; margin-top: 16px; align-items: start; }
+.prive .priorite { padding: 14px 16px; min-width: 0; }
+.prive .priorite h3, .prive .ligne-soin h4 { margin: 0; font: 500 14px/1.35 var(--texte); letter-spacing: 0; color: var(--encre-douce); }
+.prive .priorite p { overflow-wrap: anywhere; }
+.prive .priorite .marques { margin-top: 6px; }
+.prive .cle-prive { margin: 2px 0; font: 650 22px/1.25 var(--titre); letter-spacing: -.02em; }
+.prive .priorite .moyen { margin: 2px 0; font: 600 17px/1.3 var(--titre); letter-spacing: -.01em; }
+.prive .canal { font-variant-numeric: tabular-nums; font-weight: 500; }
+.prive .priorite .dedans { margin-top: 10px; border-top: 1px solid var(--filet); }
+.prive .chien h3.nom { font: 650 22px/1.25 var(--titre); letter-spacing: -.02em; color: var(--encre); }
+.prive .ligne-soin { padding: 10px 0; border-top: 1px solid var(--filet); }
+.prive .chien h3 + .ligne-soin { border-top: 0; }
+.prive .chien > .ouvrable { margin: 0 0 -10px; }
+.prive .ouvrable h4 { margin: 12px 0 4px; font: 600 14px/1.4 var(--texte); }
+.prive .plis { margin-top: 14px; }
+.prive .plis > summary { min-height: 50px; padding: 0 14px; border-radius: 16px; background: var(--carte); box-shadow: var(--ombre); font-weight: 600; }
+.prive .deux .cote { padding-top: 0; margin-top: 0; }
+.prive .deux .cote > :first-child { margin-top: 14px; }
+.prive .contenu .faits, .prive .histoire .faits { grid-template-columns: 112px minmax(0, 1fr); margin: 8px 0; padding: 0; font-size: 14px; }
+.prive .contacts li { padding: 12px 0; }
+.prive .contacts li > span:first-child { display: grid; }
+.prive .carte.histoire { padding: 4px 14px; }
+.prive .plis > div > .histoire { margin-top: 10px; }
+.prive .plis > div > .rangs { margin-top: 10px; }
+.prive .rangs summary .marques { margin-top: 5px; }
+.prive .essentiel section > .rangs { margin-top: 10px; }

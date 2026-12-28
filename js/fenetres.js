@@ -119,6 +119,8 @@ function alerteAnnuaire(ctx) {
 }
 
 /* ---------- Formulaires ---------- */
+/* Ces textes partent dans le journal, jamais dans l’espace privé. */
+const rappelPrive = ctx => ctx.prive && ctx.prive.etat !== "absent" && intro("Ce texte part dans le journal. N’y écris ni nom, ni numéro, ni tarif, ni soin de l’espace privé.");
 export function fenetreReporter(ctx, t) {
   const { aujourdhui, journee } = ctx.m, avance = journee?.date > aujourdhui;
   const demain = plusJours(avance ? journee.date : aujourdhui, 1), alerte = h("p", { class: "intro", role: "status" });
@@ -145,7 +147,7 @@ export function fenetreAjouter(ctx, saisi = null, ancienne) {
   const dom = h("select", {}, h("option", { value: "à classer" }, "Lou choisira"),
     DOMAINES.filter(d => d !== "à classer").map(d => h("option", { value: d }, nomDomaine(d))));
   if (saisi) dom.value = saisi.domaine;
-  ouvrir("Ajouter", alerteAnnuaire(ctx), formulaire(() => {
+  ouvrir("Ajouter", alerteAnnuaire(ctx), rappelPrive(ctx), formulaire(() => {
     if (!texteOk(titre)) return;
     const d = date.value, complements = { titre: titre.value.trim(), date: d, domaine: dom.value };
     transmettre(ctx, { type: "ajouter", ancienne, cible: ancienne?.cible, complements, message: d === auj ? "Ajouté pour aujourd’hui." : "Ajouté au " + longue(d) + "." }, place,
@@ -165,7 +167,7 @@ export function fenetreDire(ctx, id, saisi = "", ancienne) {
     if (!taches.some(t => t.id === id)) apropos.append(h("option", { value: id }, litige ? "La question de Lou" : titreLocal(ctx, id) || "Tâche absente de cette journée"));
     apropos.value = id;
   }
-  ouvrir(litige ? "Répondre à Lou" : "Dire à Lou", alerteAnnuaire(ctx), intro(litige ? litige.question || SANS_QUESTION : "Une phrase suffit. Lou la lira à sa prochaine mise à jour."), formulaire(() => {
+  ouvrir(litige ? "Répondre à Lou" : "Dire à Lou", alerteAnnuaire(ctx), intro(litige ? litige.question || SANS_QUESTION : "Une phrase suffit. Lou la lira à sa prochaine mise à jour."), rappelPrive(ctx), formulaire(() => {
     if (!texteOk(texte)) return;
     const saisie = texte.value.trim(), cible = apropos.value;
     transmettre(ctx, { type: "noter", ancienne, cible, complements: { texte: saisie }, message: "Noté." }, place, () => fenetreDire(ctx, cible, saisie, ancienne));

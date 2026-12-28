@@ -1,5 +1,5 @@
 /* Dictionnaire local des mouvements, indexé par code Garmin exact, la catégorie en contrôle.
-   Codes lus dans les séances par Lou le 26 décembre 2026. Repères courts et prudents, jamais un avis médical.
+   Repères courts et prudents, jamais un avis médical.
    cle : dessin de dessins/. hauteur : hauteur du dessin pour 360 de large. confirme:false : mouvement non vérifié, donc ni dessin ni repère. */
 const CORPS = "Aucun, au poids du corps", TAPIS = "Un tapis", HALTERES = "Deux haltères";
 const mouvement = (code, categorie, cle, hauteur, nom, materiel, reperes, alt) => [code, { categorie, cle, hauteur, nom, materiel, reperes, alt, confirme: true }];

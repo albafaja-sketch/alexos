@@ -18,9 +18,15 @@ import { vueAnimaux } from "./vue-animaux.js";
 import { vueMaison } from "./vue-maison.js";
 import { vuePhoto } from "./vue-photo.js";
 import { vueAdministratif } from "./vue-administratif.js";
+import { vueFinances } from "./vue-finances.js";
+import { contientDevise, contientMontant, contientSomme } from "./finances.js";
+import { ouvrirPrive } from "./prive.js";
+import { avecPrive } from "./vue-prive.js";
+import { vuePriveeAdministratif } from "./vue-prive-administratif.js";
+import { vuePriveeAnimaux } from "./vue-prive-animaux.js";
 
 const VUES = { aujourdhui: vueAujourdhui, agenda: vueAgenda, cnam: vueCnam, travail: vueTravail, cuisine: vueCuisine, sport: vueSport,
-  animaux: vueAnimaux, maison: vueMaison, photo: vuePhoto, administratif: vueAdministratif };
+  animaux: avecPrive("animaux", vueAnimaux, vuePriveeAnimaux), maison: vueMaison, photo: vuePhoto, administratif: avecPrive("administratif", vueAdministratif, vuePriveeAdministratif), finances: vueFinances };
 
 /* Décisions finales déjà connues : inutile de les rechercher. */
 const FINALES = new Set(["appliqué", "annulé"]), GENRES = new Set(["hors-ligne", "accès", "introuvable", "écriture", "limite", "occupé"]);
@@ -29,8 +35,10 @@ const nouvelId = () => crypto.randomUUID ? crypto.randomUUID()
 
 /* source : contrat de source.js. espace : nom du coffre local, distinct pour chaque dépôt.
    horloge : () => Date. etiquette : mention affichée près du titre, ou null. auteur : signature des actions.
-   appareil : { rappel(jour), ouvrir(ctx) } quand un dépôt est connecté, sinon null. */
-export function demarrer({ source, espace, horloge = () => new Date(), etiquette = null, auteur = "Démo", annuaire = null, identites = [], appareil = null }) {
+   appareil : { rappel(jour), ouvrir(ctx) } quand un dépôt est connecté, sinon null.
+   prive : coffre privé commun à Finances, Administratif et Animaux, vide au départ. indice : phrase montrée sous le verrou, ou null.
+   transport : lecture du coffre chiffré dans le dépôt connecté, ou null. */
+export function demarrer({ source, espace, horloge = () => new Date(), etiquette = null, auteur = "Appareil", annuaire = null, identites = [], appareil = null, prive = ouvrirPrive(), indice = null, transport = null }) {
   const coffre = ouvrirCoffre(espace), LARGE = "(min-width: 1180px)", ecran = matchMedia(LARGE);
   const etat = { derniere: null, brut: null, journees: [], alertes: [], illisible: null, index: new Map(), complet: false, distantes: [], lue_le: null,
     connexion: "ok", reprise: null, ignores: 0, premiere: true, stockage: coffre.utilisable() };
@@ -91,7 +99,7 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
   }
 
   /* ---------- Échanges ---------- */
-  let encours = null, encore = false, force = false;
+  let encours = null, encore = false, force = false, annoncer = false, coffreLu = null;
   const echec = e => { etat.connexion = GENRES.has(e.genre) ? e.genre : "erreur"; etat.reprise = e.reprise || null; };
   async function cycle(demande) {
     try {
@@ -140,12 +148,18 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
     calculer(); rendre(true);
   }
   function actualiser(demande) {
+    /* Un geste fait pendant une lecture de fond est annoncé à la fin de celle-ci, coffre compris. */
+    if (demande === true) { annoncer = true; coffreLu = transport ? transport.actualiser(true) : null; }
     force = force || demande === true;
     if (encours) { encore = true; return encours; }
     encours = (async () => {
       do { const f = force; encore = force = false; await cycle(f); } while (encore);
       encours = null;
-      if (demande) dire({ ok: "À jour.", "hors-ligne": "Toujours hors ligne.", "accès": "Accès refusé.", introuvable: "Dépôt introuvable.", "écriture": "Lu, mais l’envoi est refusé.", limite: "GitHub demande une pause.", "occupé": "Lu, mais l’envoi doit attendre.", erreur: "La lecture a échoué." }[etat.connexion]);
+      if (!annoncer) return;
+      const lu = coffreLu;
+      annoncer = false; coffreLu = null;
+      await lu;
+      dire({ ok: !lu || transport.etat.statut === "présent" ? "À jour." : transport.etat.statut === "absent" ? "Journal à jour. Aucun coffre privé dans le dépôt." : "Journal à jour, mais le coffre privé n’a pas été lu.", "hors-ligne": "Toujours hors ligne.", "accès": "Accès refusé.", introuvable: "Dépôt introuvable.", "écriture": "Lu, mais l’envoi est refusé.", limite: "GitHub demande une pause.", "occupé": "Lu, mais l’envoi doit attendre.", erreur: "La lecture a échoué." }[etat.connexion]);
     })();
     return encours;
   }
@@ -160,11 +174,28 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
     calculer();
     return a;
   }
+  /* Domaine visé par un geste. Une réponse à Lou porte sur une action : on remonte jusqu’à sa tâche.
+     Tâche disparue du plan : cherchée dans les journées connues, sinon « inconnu », traité comme Finances. */
+  function domaineVise(cible, vus = new Set()) {
+    if (!cible || cible === "journee") return null;
+    const t = m.vue.taches.get(cible) || etat.journees.flatMap(j => [...j.elements, ...j.a_venir]).find(x => x.id === cible), a = m.vue.parId.get(cible)?.action;
+    if (t || !a || vus.has(cible)) return t?.domaine || "inconnu";
+    return a.domaine || domaineVise(a.cible, vus.add(cible));
+  }
+  /* Une devise écrite ne part jamais, quel que soit l’écran. Finances refuse aussi deux décimales seules, comme une note générale si un coffre privé est présent.
+     Une autre rubrique garde ses nombres sans devise. */
+  function sommeInterdite(cible, complements) {
+    const d = complements.domaine || domaineVise(cible), general = !d || d === "à classer", strict = d === "finances" || d === "inconnu" || (general && chemin()[0] === "finances");
+    const trouver = strict ? contientMontant : general && prive.etat !== "absent" ? contientSomme : contientDevise;
+    return [complements.titre, complements.texte].some(t => t && trouver(t));
+  }
   function agir(type, cible, complements, texte, accord, ancienne) {
     let a;
     if ((type === "reporter" || type === "retirer") && m.vue.taches.get(cible)?.garmin) return;
     if (Object.values(complements).some(ressembleACle)) { dire("Ce texte contient une clé GitHub : rien n’a été gardé."); return; }
     if ((type === "noter" || type === "ajouter") && !identites) { dire("Annuaire illisible. Saisie bloquée."); return; }
+    if (sommeInterdite(cible, complements)) { dire("Aucune somme dans le journal. Rien n’a été gardé, reformule sans montant."); return; }
+    if ([complements.titre, complements.texte].some(t => t && prive.reprend(t))) { dire("Ce texte reprend une donnée de l’espace privé. Rien n’a été gardé, reformule sans elle."); return; }
     if (dejaEnAttente(classees, { type, cible, complements })) { dire("C’est déjà gardé pour Lou."); return; }
     try { a = garder(type, cible || nouvelId(), complements, accord); } catch (e) { dire(e.message.replace(/\.$/, "") + "."); return; }
     if (!a) return;
@@ -192,7 +223,7 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
   }
 
   /* ---------- Rendu ---------- */
-  const ctx = { auteur, annuaire, get identites() { return identites; }, get m() { return m; }, get large() { return matchMedia(LARGE).matches; }, agir, annuler, actualiser,
+  const ctx = { auteur, annuaire, prive, indice, transport, get identites() { return identites; }, get m() { return m; }, get large() { return matchMedia(LARGE).matches; }, agir, annuler, actualiser,
     appareil: () => appareil.ouvrir(ctx), effacerCopie: () => coffre.effacer(),
     nonEnvoyees: () => coffre.nonEnvoyees(etat.index),
     cocher: t => agir("cocher", t.id, {}, t.recette ? "Fait. Lou ajustera les stocks." : "Fait."),
@@ -254,7 +285,7 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
     (cible || $("journee") || $("titre")).focus({ preventScroll: true });
     if (cible && curseur !== null) cible.setSelectionRange(curseur, curseur);
   }
-  const rafraichir = () => { calculer(); rendre(); };
+  const rafraichir = fond => { calculer(); rendre(fond === true); };
 
   let revision = 0;
   async function actualiserAnnuaire(liste) {
@@ -278,18 +309,29 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
   $("b-ajouter").addEventListener("click", () => fenetreAjouter(ctx));
   $("b-dire").addEventListener("click", () => fenetreDire(ctx));
   ecran.addEventListener("change", rendre);
-  addEventListener("online", () => actualiser());
+  addEventListener("online", () => { transport?.actualiser(); actualiser(); });
   addEventListener("storage", ev => { if (coffre.concerne(ev.key)) rafraichir(); });
   document.addEventListener("visibilitychange", async () => {
-    if (document.visibilityState !== "visible") return;
+    /* Écran quitté : le coffre se verrouille, Finances comprise. */
+    if (document.visibilityState !== "visible") { transport?.interrompre(); prive.verrouiller(); return; }
+    transport?.actualiser();
     if (annuaire) await actualiserAnnuaire(null);
     else rafraichir();
     actualiser();
   });
+  /* Page quittée : le coffre disparaît de la mémoire. */
+  addEventListener("pagehide", () => { transport?.oublier(); prive.effacer(); });
+  /* Cinq minutes sans geste : l’espace privé se verrouille. */
+  for (const g of ["pointerdown", "keydown"]) addEventListener(g, () => prive.toucher(), { passive: true });
   /* Minuit et l'heure du départ passent aussi quand la page reste ouverte. */
   setInterval(() => { if (document.visibilityState === "visible" && jourParis(horloge()) !== m.aujourdhui) rafraichir(); }, 20000);
-  setInterval(() => { if (document.visibilityState === "visible" && !$("fenetre").open) actualiser(); }, 300000);
+  setInterval(() => { if (document.visibilityState === "visible" && !$("fenetre").open) { transport?.actualiser(); actualiser(); } }, 300000);
 
-  reprendreCopie(); calculer(); rendre();
+  reprendreCopie(); calculer();
+  /* L’heure est relue : un relevé tout juste produit n’est pas « dans le futur ». */
+  prive.suivre(rafraichir);
+  transport?.suivre(() => rafraichir(true));
+  transport?.actualiser();
+  rendre();
   return { actualiser, rafraichir, pret: actualiser() };
 }

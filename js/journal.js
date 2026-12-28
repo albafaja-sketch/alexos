@@ -13,7 +13,7 @@ const COMPLEMENTS = { ajouter: ["titre", "date", "domaine"], cocher: [], reporte
 
 /* Fabrique une action au format exact. `dernier` est l'instant de la dernière saisie connue :
    deux gestes dans la même seconde, ou une horloge qui recule un peu, gardent ainsi leur ordre. */
-export function creerAction({ id, auteur = "Démo", type, cible, base, datePlan, maintenant, dernier, complements = {} }) {
+export function creerAction({ id, auteur = "Appareil", type, cible, base, datePlan, maintenant, dernier, complements = {} }) {
   if (!(type in COMPLEMENTS)) throw new Error("Type d’action inconnu");
   if (!id || !cible) throw new Error("Action sans identifiant ou sans cible");
   let t = maintenant.getTime();

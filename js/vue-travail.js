@@ -185,7 +185,7 @@ function fenetreImporter(ctx) {
   ouvrir("Importer un fichier", intro("Choisis prive-113.json ou un ancien annuaire. Les libellés absents du fichier restent sur cet appareil."),
     formulaire(() => fichier.files[0] && importer(fichier.files[0]), champ("Fichier JSON", fichier), place, valider("Importer")),
     h("details", { class: "aide" }, h("summary", {}, h("span", {}, "Format attendu"), h("span", {}), ic("chevron")),
-      intro("Format 1 avec genere_le, annuaire ou libelles, ou les deux. Ancien tableau accepté, exemple inventé :"), h("pre", {}, "[\n  {\n    \"code\": \"A07\",\n    \"prenom\": \"Zélie\",\n    \"nom\": \"Bellenuée\",\n    \"matricule\": \"XX8106\"\n  }\n]")));
+      intro("Format 1 avec genere_le, annuaire ou libelles, ou les deux. Ancien tableau accepté, de cette forme :"), h("pre", {}, "[\n  {\n    \"code\": \"A01\",\n    \"prenom\": \"Prénom\",\n    \"nom\": \"Nom\",\n    \"matricule\": \"0000\"\n  }\n]")));
 }
 function vueAnnuaire(ctx) {
   const l = ctx.identites, connus = new Set((l || []).map(a => a.code));

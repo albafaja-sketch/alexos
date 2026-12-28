@@ -15,25 +15,49 @@ export function lireExpiration(t) {
   return Number.isNaN(d.getTime()) ? null : jourParis(d);
 }
 
+/* Lecture bornée : un corps trop long est abandonné sans être gardé. */
+async function lireBorne(r, plafond) {
+  if (Number(r.headers.get("content-length")) > plafond) throw new ErreurSource("forme");
+  const morceaux = [], lecteur = r.body?.getReader();
+  let n = 0;
+  if (lecteur) for (;;) {
+    const { done, value } = await lecteur.read();
+    if (done) break;
+    n += value.length;
+    if (n > plafond) { lecteur.cancel().catch(() => {}); throw new ErreurSource("forme"); }
+    morceaux.push(value);
+  }
+  const o = new Uint8Array(n);
+  let i = 0;
+  for (const m of morceaux) { o.set(m, i); i += m.length; }
+  return new TextDecoder().decode(o);
+}
+
 /* lireCle : () => Promise<clé ou null>. Rend { statut, donnees, etag } pour 200, 201, 304, 409 et 422, sinon lève une ErreurSource. */
 export function clientGithub({ lireCle, reseau = (...a) => fetch(...a), maintenant = () => Date.now(), delai = 20000 }) {
   let reprise = 0, secousses = 0, expiration = null;
-  async function appeler(methode, chemin, { corps, etag } = {}) {
+  async function appeler(methode, chemin, { corps, etag, plafond, signal } = {}) {
     if (reprise > maintenant()) throw new ErreurSource("limite", "Pause demandée par GitHub.", { reprise });
     const cle = await lireCle();
     if (!cle) throw new ErreurSource("accès", "Clé absente.");
     const entetes = { Accept: "application/vnd.github+json", Authorization: "Bearer " + cle, "X-GitHub-Api-Version": "2022-11-28" };
     if (etag) entetes["If-None-Match"] = etag;
     if (corps) entetes["Content-Type"] = "application/json";
+    if (signal?.aborted) throw new ErreurSource("hors-ligne", "Lecture abandonnée.");
     const arret = new AbortController(), minuterie = setTimeout(() => arret.abort(), delai);
     let r, donnees = null;
+    const couper = () => arret.abort();
+    signal?.addEventListener("abort", couper, { once: true });
     try {
       r = await reseau(API + chemin, { method: methode, headers: entetes, body: corps ? JSON.stringify(corps) : undefined, signal: arret.signal,
-        cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", mode: "cors" });
-      const texte = r.status === 304 ? "" : await r.text();
+        cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", mode: "cors", ...(plafond && { redirect: "manual" }) });
+      /* plafond : lecture dédiée du coffre. Une redirection n’est jamais suivie : elle signale un dépôt déplacé, pas une panne. */
+      if (plafond && (r.type === "opaqueredirect" || (r.status >= 300 && r.status < 400 && r.status !== 304))) throw new ErreurSource("renommé", "Redirection refusée.");
+      if (plafond && (r.redirected || (r.url && new URL(r.url).origin !== API))) throw new ErreurSource("forme");
+      const texte = r.status === 304 ? "" : plafond ? await lireBorne(r, plafond) : await r.text();
       if (texte) donnees = JSON.parse(texte);
-    } catch { if (!r || r.ok) throw new ErreurSource("hors-ligne", "GitHub est injoignable."); }
-    finally { clearTimeout(minuterie); }
+    } catch (e) { if (plafond && e instanceof ErreurSource) throw e; if (plafond && r?.ok && e instanceof SyntaxError) throw new ErreurSource("forme", "Réponse refusée."); if (!r || r.ok) throw new ErreurSource("hors-ligne", "GitHub est injoignable."); }
+    finally { clearTimeout(minuterie); signal?.removeEventListener("abort", couper); }
 
     expiration = lireExpiration(r.headers.get("github-authentication-token-expiration")) || expiration;
     const s = r.status;
@@ -62,7 +86,7 @@ export async function verifierDepot(client, { proprietaire, depot }) {
   const racine = `/repos/${segment(proprietaire)}/${segment(depot)}`;
   const { donnees: d } = await client.appeler("GET", racine);
   if (!d || typeof d.default_branch !== "string") throw new ErreurSource("erreur", "Réponse inattendue de GitHub.");
-  if (d.private !== true) throw new ErreurSource("public", "Dépôt public.");
+  if (d.private !== true || (d.visibility !== undefined && d.visibility !== "private")) throw new ErreurSource("public", "Dépôt public.");
   if (d.full_name && d.full_name.toLowerCase() !== `${proprietaire}/${depot}`.toLowerCase()) throw new ErreurSource("renommé", "Dépôt renommé.");
   if (d.archived || (d.permissions && d.permissions.push === false)) throw new ErreurSource("écriture", "Dépôt en lecture seule.");
   await client.appeler("GET", `${racine}/git/trees/${segment(d.default_branch)}`);

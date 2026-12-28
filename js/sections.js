@@ -6,8 +6,9 @@ import { exiger, instant, texte } from "./periodes.js";
 import { lireCuisine } from "./cuisine.js";
 import { lireSport } from "./sport.js";
 import { lecteursC } from "./lot-c.js";
+import { lireFinancesNeutres } from "./finances.js";
 
-const lecteurs = { ...lecteursC, cuisine: lireCuisine, sport: lireSport, agenda: lireAgenda, cnam: lireCnam, travail: lireTravail };
+const lecteurs = { ...lecteursC, finances: lireFinancesNeutres, cuisine: lireCuisine, sport: lireSport, agenda: lireAgenda, cnam: lireCnam, travail: lireTravail };
 
 // Une rubrique douteuse ne peut jamais servir de preuve de disponibilité.
 export function lireRubriques(brut, elements, objectifs, alertes, generales) {
@@ -40,7 +41,7 @@ export function lireRubriques(brut, elements, objectifs, alertes, generales) {
           return { nom, lu_le, du, au, calendrier, etat, raison: texte(raison) ? raison : undefined, certifications: details };
         }
         // Une lecture contradictoire ne peut confirmer ni stock, ni activité, ni échéance.
-        if (generales && (cle === "cuisine" || cle === "sport" || Object.hasOwn(lecteursC, cle)) &&
+        if (generales && (cle === "cuisine" || cle === "sport" || cle === "finances" || Object.hasOwn(lecteursC, cle)) &&
             !generales.some(s => s.nom === nom && s.lu_le === lu_le)) {
           return { nom, lu_le: NON_VERIFIE };
         }
