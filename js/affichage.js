@@ -5,6 +5,7 @@ import { NON_VERIFIE, courte, dateFr, duree, ecartJours, heureFr, jourDe, lectur
 import { gestes } from "./format.js";
 import { RUBRIQUES, nomDomaine } from "./rubriques.js";
 import { nonFait } from "./mots.js";
+import { infosGarmin, sportDe, sportSansLigne, texteGarmin } from "./sport.js";
 import { fenetreAjouter, bilan, fenetreBilan, fenetreDetail, fenetreDire, fenetreReporter, nomStatut, SANS_QUESTION, seances } from "./fenetres.js";
 
 /* Seuls les gestes sont retenus : ouvert donne l’état de départ, sans jamais défaire un choix. */
@@ -41,7 +42,8 @@ export const notesDe = (ctx, t) => (ctx.m.vue.notes.get(t.id) || []).map(a => h(
   h("span", {}, "« " + a.texte + " » ", h("span", { class: "attente" }, etatDe(ctx, a))), boutonAnnuler(ctx, a, "Annuler la note")));
 /* titre, plus et precisions : libellé, faits et repères locaux d’une rubrique, toujours en nœuds texte. chezSoi : le nom de la rubrique est déjà celui de l’écran. */
 export function ligne(ctx, t, genre, { titre = titreLocal(ctx, t), conflit = false, plus = [], precisions = [], chezSoi = false, ref = ctx.m.vue.ref } = {}) {
-  const g = gestes(t), attente = enAttente(t), infos = [...precisions];
+  const g = gestes(t), attente = enAttente(t), garmin = infosGarmin(t.domaine === "sport" && sportDe(ctx.m, t.id), ctx.m.aujourdhui), infos = [...precisions, ...texteGarmin(garmin)];
+  plus = [...plus, ...garmin];
   if (genre === "fil" && t.minutes) infos.push(duree(t.minutes));
   if (genre === "echeances") infos.push(t.total !== undefined ? "Total seul" : limite(t, ref));
   if (t.lieu) infos.push(t.lieu);
@@ -200,8 +202,10 @@ function repartir(jour) {
   return g;
 }
 function journee(ctx) {
-  const { m } = ctx, g = repartir(m.vue.jour), libres = [...g.questions, ...g.libres];
-  const n = m.vue.jour.length, visibles = n - g.souples.length;
+  const { m } = ctx, date = m.vue.ref;
+  const taches = m.vue.jour.filter(t => !t.garmin || t.date === date || sportDe(m, t.id)?.realise?.date === date);
+  const g = repartir(taches), libres = [...g.questions, ...g.libres];
+  const n = taches.length, visibles = n - g.souples.length;
   if (m.premiere || (!n && !m.journee)) return null;
   return [h("section", { class: "journee" }, h("h2", { id: "journee", tabindex: "-1" }, m.ecart ? "Cette journée-là" : "Ma journée"),
     !visibles && h("p", { class: "rien" }, n ? "Rien d’urgent ni à heure fixe." : "Rien de prévu."),
@@ -221,11 +225,11 @@ function venir(ctx) {
   const l = [...m.vue.venir, ...suivantes].filter(t => t.domaine !== "travail" || (t.date <= horizon && (!t.echeance || t.echeance <= horizon))).sort(parDate);
   if (!l.length) return j ? h("section", {}, h("h2", {}, "À venir"), h("p", { class: "rien" }, "Rien de prévu.")) : null;
   const rangVenir = v => {
-    const a = enAttente(v);
-    const sous = [v.heure && heureFr(v.heure), v.lieu, v.sous, v.echeance && "échéance " + courte(v.echeance), !["prévu", "partiel"].includes(v.statut) && nomStatut(v).toLowerCase()].filter(Boolean).join(" · ");
+    const a = enAttente(v), garmin = infosGarmin(v.domaine === "sport" && sportDe(m, v.id), m.aujourdhui);
+    const sous = [v.heure && heureFr(v.heure), v.lieu, v.sous, ...texteGarmin(garmin), v.echeance && "échéance " + courte(v.echeance), !["prévu", "partiel"].includes(v.statut) && nomStatut(v).toLowerCase()].filter(Boolean).join(" · ");
     const annee = v.date.slice(0, 4) !== m.aujourdhui.slice(0, 4) ? " " + v.date.slice(0, 4) : "";
     return h("li", {}, h("time", { datetime: v.date }, v.date === m.aujourdhui ? "Aujourd’hui" : courte(v.date) + annee),
-      h("button", { type: "button", class: "ouvrir", "aria-haspopup": "dialog", "data-fk": "venir-" + v.id, onclick: () => v.sous ? fenetreBilan(ctx, v) : fenetreDetail(ctx, v) },
+      h("button", { type: "button", class: "ouvrir", "aria-haspopup": "dialog", "data-fk": "venir-" + v.id, onclick: () => v.sous ? fenetreBilan(ctx, v) : fenetreDetail(ctx, v, garmin) },
         titreLocal(ctx, v), sous && h("small", {}, sous), a && h("small", { class: "attente" }, (v.inverse ? "Annulation : " : "") + etatDe(ctx, a))),
       a && boutonAnnuler(ctx, a, "Annuler : " + titreLocal(ctx, v)));
   };
@@ -276,13 +280,23 @@ export function pied(ctx, propres) {
   m.appareil && h("button", { type: "button", class: "doux", "data-fk": "appareil", "aria-haspopup": "dialog", onclick: ctx.appareil }, "Cet appareil"));
 }
 
+/* Une activité réalisée sur un autre jour que le prévu reste visible le jour réel,
+   sans ajouter une deuxième tâche ou modifier le journal. */
+function garminDuJour(ctx) {
+  const { m } = ctx, date = m.aujourdhui;
+  const ids = new Set(m.vue.jour.filter(t => !t.garmin || t.date === m.vue.ref || sportDe(m, t.id)?.realise?.date === m.vue.ref).map(t => t.id));
+  const l = sportSansLigne(m, date, ids).filter(s => s.realise?.date === date);
+  return l.length ? h("section", {}, h("h2", {}, "Garmin aujourd’hui"), h("ul", { class: "rangs constats" },
+    l.map(s => h("li", {}, h("span", {}, h("strong", {}, s.nom), texteGarmin(infosGarmin(s, date)).map(t => h("small", {}, t))))))) : null;
+}
+
 /* L'ordre du document suit l'ordre visuel : une seule suite sur écran étroit, colonne puis colonne sur grand écran. */
 export function vueAujourdhui(ctx) {
   const plat = (...x) => x.flat(2).filter(Boolean);
   if (ctx.large) return h("div", {}, h("div", { class: "deux" },
-    h("div", {}, plat(ouverture(ctx), depart(ctx), journee(ctx))),
+    h("div", {}, plat(ouverture(ctx), depart(ctx), journee(ctx), garminDuJour(ctx))),
     h("div", { class: "cote" }, plat(decider(ctx), attente(ctx), reorganise(ctx), venir(ctx), objectif(ctx), traites(ctx)))), pied(ctx));
-  return h("div", { class: "une" }, plat(ouverture(ctx), depart(ctx), decider(ctx), attente(ctx), reorganise(ctx), journee(ctx), venir(ctx), objectif(ctx), traites(ctx), pied(ctx)));
+  return h("div", { class: "une" }, plat(ouverture(ctx), depart(ctx), decider(ctx), attente(ctx), reorganise(ctx), journee(ctx), garminDuJour(ctx), venir(ctx), objectif(ctx), traites(ctx), pied(ctx)));
 }
 export function vueVide(v) {
   const r = RUBRIQUES[v];

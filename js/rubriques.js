@@ -11,10 +11,10 @@ export const RUBRIQUES = {
   administratif: { nom: "Administratif" },
   finances: { nom: "Finances", mot: "Il y aura ici les actions à faire, sans aucun montant." }
 };
-export const LATERAL = [["aujourdhui", "agenda"], ["travail", "cnam"], ["sport", "cuisine", "maison", "animaux", "photo"], ["administratif", "finances"]];
+export const LATERAL = [["aujourdhui", "agenda"], ["travail", "cnam"], ["cuisine", "maison", "animaux", "photo"], ["administratif", "finances"]];
 export const GROUPES = [
   { nom: "113 et CNAM", ic: "travail", vues: ["travail", "cnam"] },
-  { nom: "Quotidien", ic: "maison", vues: ["sport", "cuisine", "maison", "animaux", "photo"] },
+  { nom: "Quotidien", ic: "maison", vues: ["cuisine", "maison", "animaux", "photo"] },
   { nom: "Gestion", ic: "administratif", vues: ["administratif", "finances"] }
 ];
 export const nomDomaine = d => d === "à classer" ? "À classer" : RUBRIQUES[d].nom;

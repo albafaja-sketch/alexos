@@ -1,4 +1,4 @@
-import { dateValide, jourDe, NON_VERIFIE } from "./dates.js";
+import { courte, dateValide, duree, jourDe, NON_VERIFIE } from "./dates.js";
 import { couvert, exiger, texte } from "./periodes.js";
 import { illustrationPour } from "./exercices.js";
 
@@ -105,3 +105,25 @@ export function seancesSport(r, vue) {
     return { ...s, t, etat };
   });
 }
+
+/* Résumé Garmin sans déroulé ni démonstration. La lecture source reste intacte. */
+const GENRES_AFFICHES = { course: "Course", musculation: "Musculation", autre: "Autre séance" };
+const mesureTexte = s => [
+  s.duree && (Number.isInteger(s.duree) ? duree(s.duree) : s.duree.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " min"),
+  s.distance && s.distance.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " km"
+].filter(Boolean).join(" · ");
+export function sportAffiche(m) {
+  return [...seancesSport(m.journee?.rubriques.sport, m.vue), ...(m.sportArchives || []).map(s => ({ ...s, etat: "lu dans Garmin" }))];
+}
+export const sportDe = (m, id) => sportAffiche(m).find(s => s.tache === id);
+export function infosGarmin(s, aujourdhui) {
+  if (!s) return [];
+  const plan = [GENRES_AFFICHES[s.genre], mesureTexte(s), courte(s.date)].filter(Boolean).join(" · ");
+  const reel = s.realise ? [mesureTexte(s.realise), courte(s.realise.date), s.archive_lue_le && "archive lue " + courte(jourDe(s.archive_lue_le))].filter(Boolean).join(" · ")
+    : s.etat === "déclaré" ? "Déclaré fait, mesure Garmin non reçue"
+    : s.date < aujourdhui ? "Non vérifié" : null;
+  return [["Garmin prévu", plan], ...(reel ? [[s.realise ? "Garmin réalisé" : "Réalisation", reel]] : [])];
+}
+export const texteGarmin = infos => infos.map(([nom, v]) => nom + " : " + v);
+export const sportSansLigne = (m, date, ids) => sportAffiche(m).filter(s =>
+  !ids.has(s.tache) && (s.date === date || s.realise?.date === date));

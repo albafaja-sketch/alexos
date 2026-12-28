@@ -13,7 +13,6 @@ import { vueAgenda } from "./vue-agenda.js";
 import { vueCnam } from "./vue-cnam.js";
 import { vueTravail } from "./vue-travail.js";
 import { vueCuisine } from "./vue-cuisine.js";
-import { vueSport } from "./vue-sport.js";
 import { vueAnimaux } from "./vue-animaux.js";
 import { vueMaison } from "./vue-maison.js";
 import { vuePhoto } from "./vue-photo.js";
@@ -25,7 +24,7 @@ import { avecPrive } from "./vue-prive.js";
 import { vuePriveeAdministratif } from "./vue-prive-administratif.js";
 import { vuePriveeAnimaux } from "./vue-prive-animaux.js";
 
-const VUES = { aujourdhui: vueAujourdhui, agenda: vueAgenda, cnam: vueCnam, travail: vueTravail, cuisine: vueCuisine, sport: vueSport,
+const VUES = { aujourdhui: vueAujourdhui, agenda: vueAgenda, cnam: vueCnam, travail: vueTravail, cuisine: vueCuisine,
   animaux: avecPrive("animaux", vueAnimaux, vuePriveeAnimaux), maison: vueMaison, photo: vuePhoto, administratif: avecPrive("administratif", vueAdministratif, vuePriveeAdministratif), finances: vueFinances };
 
 /* Décisions finales déjà connues : inutile de les rechercher. */
@@ -96,6 +95,13 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
       alertes: [...etat.alertes, ...(etat.alertesActions || [])], conflit: [...envois.values()].some(e => e.etat === "conflit"),
       vue: superposer({ journee: j, journees: etat.journees, classees, aujourdhui })
     };
+    /* Les activités réalisées attestées dans les journées antérieures restent consultables ;
+       une séance actuelle, même sans mesure, prime sur une ancienne version de son id. */
+    const connusSport = new Set((j?.rubriques.sport?.seances ?? []).map(s => s.tache));
+    m.sportArchives = [];
+    for (const ancienne of etat.journees) for (const s of ancienne.rubriques.sport?.seances ?? []) {
+      if (s.realise && !connusSport.has(s.tache)) { connusSport.add(s.tache); m.sportArchives.push({ ...s, archive_lue_le: ancienne.rubriques.sport.sources.find(x => x.nom === "Garmin")?.lu_le }); }
+    }
   }
 
   /* ---------- Échanges ---------- */
@@ -231,7 +237,7 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
     aller: adresse => { history.replaceState(history.state, "", "#" + adresse); rendre(); $("annonce").textContent = $("titre").textContent; },
     redessiner: () => rendre() };
   /* #rubrique/détails : jamais de nom ni de code d’agent ici. */
-  const chemin = () => { const [v, ...reste] = location.hash.slice(1).split("/"); return Object.hasOwn(RUBRIQUES, v) ? [v, reste] : ["aujourdhui", []]; };
+  const chemin = () => { const [v, ...reste] = location.hash.slice(1).split("/"); if (v === "sport") { history.replaceState(history.state, "", "#agenda"); return ["agenda", []]; } return Object.hasOwn(RUBRIQUES, v) ? [v, reste] : ["aujourdhui", []]; };
   const lien = (v, courant, plus) => h("a", { href: "#" + v, "aria-current": v === courant ? "page" : null, "data-fk": "nav-" + v, ...plus }, ic(v), RUBRIQUES[v].nom);
   function navigation(v) {
     $("lateral").replaceChildren(h("a", { class: "marque", href: "#aujourdhui" }, "AlexOS"),

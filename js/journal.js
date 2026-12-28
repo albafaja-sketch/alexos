@@ -162,6 +162,8 @@ export function superposer({ journee, journees = [], classees, aujourdhui }) {
   // Annuler une déclaration ne peut effacer une lecture de Garmin.
   for (const s of journee?.rubriques?.sport?.seances ?? []) {
     const t = taches.get(s.tache);
+    /* Une tâche Garmin suit la date de la montre ; les autres conservent leur date et leurs reports. */
+    if (t.garmin) t.date = s.date;
     if (s.realise) t.statut = "fait";
     else if (s.date < aujourdhui && t.statut !== "fait") t.statut = NON_VERIFIE;
   }
