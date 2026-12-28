@@ -48,8 +48,11 @@ export const nomContact = (l, id) => l.find(c => c.id === id)?.nom || MANQUE;
 /* Le mot de passe quitte la fenêtre dès l’envoi, un refus ou la fermeture. La page ne le garde pas. */
 function saisie(ctx, titre, texte, avecFichier) {
   const fichier = avecFichier && h("input", { type: "file", accept: ".json,application/json", required: true, "data-debut": true });
-  const secret = h("input", { type: "password", required: true, autocomplete: "off", autocapitalize: "off", spellcheck: "false", maxlength: 200, "data-debut": !avecFichier }), place = h("p", { class: "intro attente", role: "status", "data-avis": true });
-  const oublier = () => { secret.value = ""; if (fichier) fichier.value = ""; };
+  /* Un vrai couple identifiant/mot de passe permet à Mots de passe (iOS) de proposer la fiche « coffre ».
+     Cet identifiant public est un repère de remplissage, pas un compte GitHub ni une clé de chiffrement. */
+  const compte = h("input", { type: "text", id: "coffre-identifiant", name: "coffre-username", value: "coffre", required: true, autocomplete: "username", autocapitalize: "none", autocorrect: "off", spellcheck: "false" });
+  const secret = h("input", { type: "password", id: "coffre-mot-de-passe", name: "coffre-password", required: true, autocomplete: "current-password", autocapitalize: "none", autocorrect: "off", spellcheck: "false", maxlength: 200, "data-debut": !avecFichier }), place = h("p", { class: "intro attente", role: "status", "data-avis": true });
+  const oublier = () => { secret.value = ""; compte.value = "coffre"; if (fichier) fichier.value = ""; };
   let encours = false;
   /* « close » arrive en retard : celui de la fenêtre précédente ne doit pas vider cette saisie. */
   const w = $("fenetre"), ici = () => w.open && place.isConnected;
@@ -59,6 +62,8 @@ function saisie(ctx, titre, texte, avecFichier) {
   w.addEventListener("close", quitter); document.addEventListener("visibilitychange", cacher); addEventListener("pagehide", oublier);
   ouvrir(titre, intro(texte), formulaire(async () => {
     if (encours) return;
+    /* Évite de traiter une autre fiche Mots de passe, notamment la connexion GitHub. */
+    if (compte.value !== "coffre") { oublier(); place.textContent = "Choisis la fiche « coffre » dans Mots de passe, ou saisis la phrase manuellement."; secret.focus(); return; }
     encours = true;
     const phrase = secret.value, avant = ctx.prive.etat, f = fichier && fichier.files[0];
     secret.value = ""; place.textContent = "Ouverture…";
@@ -69,10 +74,10 @@ function saisie(ctx, titre, texte, avecFichier) {
       fermer(); w.replaceChildren(); dire(PROFIL.mots.ouvert);
     } catch (e) { oublier(); place.textContent = (e instanceof RefusPrive ? e.message : "Ouverture impossible.") + (ctx.prive.etat !== avant || ["Recommence", "confirmé"].some(x => e.message.includes(x)) ? "" : " Rien n’a changé."); }
     encours = false;
-  }, fichier && champ("Fichier .json chiffré", fichier), champ("Mot de passe", secret), place, valider("Ouvrir")));
+  }, fichier && champ("Fichier .json chiffré", fichier), champ("Identifiant Mots de passe", compte), champ("Mot de passe", secret), place, valider("Ouvrir")));
 }
 export const fenetreImportPrive = ctx => saisie(ctx, PROFIL.mots.ouvrir, PROFIL.mots.choisir, true);
-export const fenetreDeverrouiller = ctx => saisie(ctx, "Déverrouiller", "Le mot de passe déchiffre l’instantané en mémoire. Il n’est jamais enregistré ici.", false);
+export const fenetreDeverrouiller = ctx => saisie(ctx, "Déverrouiller", "Choisis la fiche « coffre » dans Mots de passe, puis Ouvrir. La phrase déchiffre l’instantané en mémoire ; AlexOS ne la garde pas.", false);
 
 const NOMS = { finances: "Virement, découvert, échéance et disponible", administratif: "Contacts, contrats et garanties", animaux: "Soins et rappels des chiens" };
 /* Ce que la dernière lecture du dépôt permet de dire, sans rien promettre de plus. */
