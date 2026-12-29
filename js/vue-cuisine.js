@@ -1,7 +1,7 @@
 import { titreLocal } from "./identites.js";
 /* Cuisine : ce soir et demain midi, puis la suite et les stocks. Une seule case par plat, aucun calcul de stock. */
 import { h, ic } from "./dom.js";
-import { courte, dateFr, duree, longue, NON_VERIFIE, plusJours } from "./dates.js";
+import { courte, dateFr, dateValide, duree, ecartJours, longue, NON_VERIFIE, plusJours } from "./dates.js";
 import { gestes } from "./format.js";
 import { menuCuisine } from "./cuisine.js";
 import { couvert } from "./periodes.js";
@@ -88,18 +88,57 @@ function stocks(ctx, r) {
     h("li", {}, h("span", {}, s.texte), h("small", {}, "vu le " + dateFr(s.date, { day: "numeric", month: "long", ...an(s.date) })))))
     : h("p", { class: "rien" }, "Aucun stock confirmé reçu."));
 }
-function autres(ctx, r) {
-  const liees = new Set((r?.repas || []).map(m => m.tache)), l = [...ctx.m.vue.taches.values()].filter(t => t.domaine === "cuisine" && !liees.has(t.id));
+
+/* Menus légers : lignes datées reçues dans les cartes hebdomadaires, sans inventer de repas.
+   L'année se déduit de l'ancre de la carte, y compris au passage décembre/janvier. */
+export function menusLegers(taches) {
+  const groupes = [];
+  for (const t of taches) {
+    const id = /^cuisine-petitdej-gouter-(\d{4}-\d{2}-\d{2})$/.exec(t.id);
+    if (t.domaine !== "cuisine" || !id || !dateValide(id[1])) continue;
+    const ancre = id[1], annee = Number(ancre.slice(0, 4)), lignes = [];
+    for (const texte of t.a_prendre || []) {
+      const m = /^(\d{2})\/(\d{2})\s*[—–-]\s*(Petit-déj[^:]*:\s*.+?)\s*;\s*(goûter\s*:\s*.+)$/i.exec(texte);
+      if (!m) continue;
+      const dates = [annee - 1, annee, annee + 1].map(a => a + "-" + m[2] + "-" + m[1]).filter(dateValide)
+        .sort((a, b) => Math.abs(ecartJours(ancre, a)) - Math.abs(ecartJours(ancre, b)));
+      if (dates.length) lignes.push({ date: dates[0], matin: m[3], gouter: m[4] });
+    }
+    if (lignes.length) groupes.push({ t, ancre, lignes: lignes.sort((a, b) => a.date.localeCompare(b.date)) });
+  }
+  return groupes.sort((a, b) => a.ancre.localeCompare(b.ancre));
+}
+function petitsRepas(ctx, groupes) {
+  const auj = ctx.m.aujourdhui, demain = plusJours(auj, 1), proches = new Set([auj, demain]), vus = new Set();
+  const unique = l => { const k = [l.date, l.matin, l.gouter].join("\n"); if (vus.has(k)) return false; vus.add(k); return true; };
+  const affiches = groupes.map(g => ({ ...g, lignes: g.lignes.filter(unique) }));
+  const jour = d => affiches.flatMap(g => g.lignes.filter(l => l.date === d));
+  const contenu = l => [h("p", {}, l.matin), h("p", {}, l.gouter)];
+  const carteJour = d => h("div", { class: "carte seance plat" }, h("h3", {}, majuscule(jourDit(ctx, d)) + " · " + courte(d)),
+    jour(d).length ? jour(d).map(l => h("div", {}, contenu(l))) : h("p", { class: "vide-plat" }, "Menu non reçu."));
+  const groupesUI = affiches.map(g => h("li", {}, depliant("menus-legers-" + g.t.id, { class: "ouvrable" },
+    h("summary", { "data-fk": "menus-legers-" + g.t.id }, h("span", {}, h("strong", {}, titreLocal(ctx, g.t))), h("span", {}, courte(g.ancre)), ic("chevron")),
+    h("div", { class: "contenu" }, g.lignes.filter(l => !proches.has(l.date)).map(l =>
+      h("div", {}, h("h4", {}, majuscule(jourDit(ctx, l.date))), contenu(l))),
+      h("ul", { class: "lignes" }, ligne(ctx, g.t, "libres", { chezSoi: true, plus: [["Prévu", courte(g.t.date)]] }))))));
+  return h("section", { "aria-labelledby": "petits-repas" }, h("h2", { id: "petits-repas" }, "Petits-déjeuners et goûters"),
+    h("div", { class: "tables" }, [carteJour(auj), carteJour(demain)]),
+    groupesUI.length ? h("ul", { class: "rangs seances" }, groupesUI) : null);
+}
+
+function autres(ctx, r, legers = new Set()) {
+  const liees = new Set((r?.repas || []).map(m => m.tache)), l = [...ctx.m.vue.taches.values()].filter(t => t.domaine === "cuisine" && !liees.has(t.id) && !legers.has(t.id));
   return l.length ? h("section", {}, h("h2", {}, r ? "Aussi en cuisine" : "Dans le plan"), h("ul", { class: "lignes" }, l.map(t =>
     ligne(ctx, t, "libres", t.date === ctx.m.vue.ref ? {} : { plus: [["Prévu", courte(t.date)]] })))) : null;
 }
 
 export function vueCuisine(ctx) {
   const { m } = ctx, r = m.journee?.rubriques.cuisine, tete = entete(ctx, "Cuisine");
+  const groupes = menusLegers(m.vue.taches.values()), legers = new Set(groupes.map(g => g.t.id)), petits = petitsRepas(ctx, groupes);
   if (r?.pause) return h("div", { class: "cuisine" }, plat(tete, h("section", {}, h("div", { class: "carte seance pause" },
-    h("h2", { id: "journee", tabindex: "-1" }, "En pause"), h("p", {}, r.pause.motif), r.pause.reprise && h("p", { class: "quand-seance" }, "Reprise prévue le " + longue(r.pause.reprise)))), pied(ctx, r.sources)));
+    h("h2", { id: "journee", tabindex: "-1" }, "En pause"), h("p", {}, r.pause.motif), r.pause.reprise && h("p", { class: "quand-seance" }, "Reprise prévue le " + longue(r.pause.reprise)))), groupes.length && petits, pied(ctx, r.sources)));
   const avis = manque(ctx, "cuisine", "Les repas du plan restent là.");
-  if (!r) return h("div", { class: "cuisine" }, plat(tete, avis, !m.premiere && autres(ctx), pied(ctx)));
+  if (!r) return h("div", { class: "cuisine" }, plat(tete, avis, !m.premiere && petits, !m.premiere && autres(ctx, r, legers), pied(ctx)));
 
   const menu = menuCuisine(r, m.vue).sort((a, b) => cle(a).localeCompare(cle(b))), auj = m.aujourdhui, demain = plusJours(auj, 1);
   const trouver = (date, moment) => menu.find(x => x.date === date && x.moment === moment);
@@ -110,6 +149,6 @@ export function vueCuisine(ctx) {
   const haut = h("section", {}, h("h2", { id: "journee", tabindex: "-1" }, "À table"), h("div", { class: "tables" }, plat(
     midi && carte(ctx, midi), tetes[1] ? carte(ctx, tetes[1]) : absent(ctx, r, auj, "soir"), tetes[2] ? carte(ctx, tetes[2]) : absent(ctx, r, demain, "midi"))));
   const suite = liste(ctx, "Repas suivants", reste.filter(x => !passe(x))), avant = liste(ctx, "Repas précédents", reste.filter(passe).reverse());
-  if (ctx.large) return h("div", { class: "cuisine" }, plat(tete, avis, h("div", { class: "deux" }, h("div", {}, plat(haut, autres(ctx, r))), h("div", { class: "cote" }, plat(suite, stocks(ctx, r), avant))), pied(ctx, r.sources)));
-  return h("div", { class: "cuisine" }, plat(tete, avis, haut, suite, stocks(ctx, r), autres(ctx, r), avant, pied(ctx, r.sources)));
+  if (ctx.large) return h("div", { class: "cuisine" }, plat(tete, avis, h("div", { class: "deux" }, h("div", {}, plat(haut, petits, autres(ctx, r, legers))), h("div", { class: "cote" }, plat(suite, stocks(ctx, r), avant))), pied(ctx, r.sources)));
+  return h("div", { class: "cuisine" }, plat(tete, avis, haut, petits, suite, stocks(ctx, r), autres(ctx, r, legers), avant, pied(ctx, r.sources)));
 }

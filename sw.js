@@ -1,7 +1,7 @@
 "use strict";
 /* Copie hors ligne de l'application seule. Les journées et les actions vivent ailleurs (js/coffre.js) :
    ce fichier n'y touche jamais. Changer VERSION à chaque modification d'un fichier listé. */
-const VERSION = "alexos-app-13.2";
+const VERSION = "alexos-app-13.3";
 const FICHIERS = [
   "./", "style.css", "manifest.webmanifest",
   "icones/icone.svg", "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png", "icones/icone-masque-512.png", "icones/coche.svg", "icones/coche-faite.svg",
