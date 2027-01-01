@@ -202,7 +202,7 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
     if ((type === "noter" || type === "ajouter") && !identites) { dire("Annuaire illisible. Saisie bloquée."); return; }
     if (sommeInterdite(cible, complements)) { dire("Aucune somme dans le journal. Rien n’a été gardé, reformule sans montant."); return; }
     if ([complements.titre, complements.texte].some(t => t && prive.reprend(t))) { dire("Ce texte reprend une donnée de l’espace privé. Rien n’a été gardé, reformule sans elle."); return; }
-    if (dejaEnAttente(classees, { type, cible, complements })) { dire("C’est déjà gardé pour Lou."); return; }
+    if (dejaEnAttente(classees, { type, cible, complements })) { dire("Déjà enregistré."); return; }
     try { a = garder(type, cible || nouvelId(), complements, accord); } catch (e) { dire(e.message.replace(/\.$/, "") + "."); return; }
     if (!a) return;
     if (ancienne && !coffre.annulerBlocage(ancienne.id)) {
@@ -210,7 +210,7 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
       calculer(); rendre(); return true;
     }
     if (ancienne) calculer();
-    rendre(); dire(texte + " En attente de Lou.", () => annuler(a));
+    rendre(); dire(texte + " En attente.", () => annuler(a));
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     actualiser();
     return true;
@@ -225,14 +225,14 @@ export function demarrer({ source, espace, horloge = () => new Date(), etiquette
       calculer(); rendre(); dire("Annulé sur cet appareil."); return;
     }
     for (const x of [...liees, a]) if (!dejaEnAttente(classees, { type: "annuler", cible: x.id }) && !garder("annuler", x.id)) return;
-    rendre(); dire(c && c.etat === "appliqué" ? "Annulation gardée. En attente de Lou." : "Annulé."); actualiser();
+    rendre(); dire(c && c.etat === "appliqué" ? "Annulation gardée. En attente." : "Annulé."); actualiser();
   }
 
   /* ---------- Rendu ---------- */
   const ctx = { auteur, annuaire, prive, indice, transport, get identites() { return identites; }, get m() { return m; }, get large() { return matchMedia(LARGE).matches; }, agir, annuler, actualiser,
     appareil: () => appareil.ouvrir(ctx), effacerCopie: () => coffre.effacer(),
     nonEnvoyees: () => coffre.nonEnvoyees(etat.index),
-    cocher: t => agir("cocher", t.id, {}, t.recette ? "Fait. Lou ajustera les stocks." : "Fait."),
+    cocher: t => agir("cocher", t.id, {}, t.recette ? "Fait. Stocks à ajuster." : "Fait."),
     /* Change de période ou de mode sans empiler l’historique : le retour ramène à l’écran d’avant. */
     aller: adresse => { history.replaceState(history.state, "", "#" + adresse); rendre(); $("annonce").textContent = $("titre").textContent; },
     redessiner: () => rendre() };

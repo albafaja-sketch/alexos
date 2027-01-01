@@ -33,7 +33,7 @@ function atelier(ctx, { a, t }, vus) {
   const jour = t.report || t.inverse ? null : majuscule(jourDit(ctx, a.date));
   return h("div", { class: "bloc-c" }, h("h4", {}, "Atelier" + (jour ? " · " + jour : "")), lignesLiees(ctx, [t], vus, { dater: !jour }), h("p", { class: "discret" }, "Il prépare " + enMots(a.semaines) + "."));
 }
-const dire = (ctx, s, cle) => bouton("Dire à Lou", cle, () => fenetreDire(ctx, tacheDe(ctx, s.tache) ? s.tache : "journee", "Photo, semaine " + s.numero + " : "));
+const dire = (ctx, s, cle) => bouton("Ajouter une note", cle, () => fenetreDire(ctx, tacheDe(ctx, s.tache) ? s.tache : "journee", "Photo, semaine " + s.numero + " : "));
 
 function carte(ctx, r, { s, encours, debut }, vus) {
   const ateliers = ateliersDe(ctx, r, s), t = tacheDe(ctx, s.tache);

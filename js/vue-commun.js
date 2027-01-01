@@ -30,7 +30,7 @@ export function manque(ctx, cle, suite) {
     return avis?.length ? h("p", { class: "avertir" }, avis.join(" ")) : null;
   }
   const abimee = m.alertes.some(a => a === "Rubrique illisible : " + cle + "." || a === "Rubriques illisibles.");
-  return h("p", { class: "rien message" }, (!j ? "Aucune journée reçue." : abimee ? "Cette rubrique est arrivée abîmée. Lou doit la refaire." : "Cette rubrique n’a pas été reçue.") + " " + suite);
+  return h("p", { class: "rien message" }, (!j ? "Aucune journée reçue." : abimee ? "Rubrique illisible, à corriger." : "Cette rubrique n’a pas été reçue.") + " " + suite);
 }
 
 export function segment(nom, fk, options, courant, choisir) {
@@ -74,7 +74,7 @@ export function lignesLiees(ctx, taches, vus, { dater = true } = {}) {
 }
 /* Une tâche mise en avant : même geste principal que Cuisine, Sport et CNAM. */
 export function gestesDe(ctx, t, note = "") {
-  const dire = t ? "dire-" + t.id : "dire-ecran", parler = bouton("Dire à Lou", dire, () => fenetreDire(ctx, t ? t.id : "journee", note));
+  const dire = t ? "dire-" + t.id : "dire-ecran", parler = bouton("Ajouter une note", dire, () => fenetreDire(ctx, t ? t.id : "journee", note));
   if (!t) return [h("div", { class: "valider" }, parler)];
   const g = gestes(t), attente = enAttente(t), annulable = attente || t.cocheTraitee;
   return plat(attente && h("p", { class: "attente" }, (t.inverse ? "Annulation : " : "") + etatDe(ctx, attente)), notesDe(ctx, t), h("div", { class: "valider" },

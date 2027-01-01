@@ -107,7 +107,7 @@ export function bandeauFerme(ctx, cle) {
   return h("section", { class: "releve verre" }, plat(
     h("h2", {}, etat === "verrouillé" ? "Espace privé verrouillé" : etat === "ouvert" ? NOMS[cle] + " : non reçus" : "Espace privé non reçu"),
     h("p", {}, etat === "verrouillé" ? "Le contenu est chiffré. Il s’ouvre avec le mot de passe."
-      : etat === "ouvert" ? "L’instantané ouvert ne contient pas cette rubrique. À vérifier avec Lou." : NOMS[cle] + " : non reçus, à vérifier. Seul le suivi neutre du journal est affiché."),
+      : etat === "ouvert" ? "Rubrique absente de l’instantané. À vérifier." : NOMS[cle] + " : non reçus, à vérifier. Seul le suivi neutre du journal est affiché."),
     etatDepot(ctx),
     etat === "verrouillé" && indice && h("p", { class: "avis-prive" }, indice),
     h("div", { class: "valider" }, plat(etat === "verrouillé" && bouton("Déverrouiller", "prive-ouvrir", () => fenetreDeverrouiller(ctx)), etat === "ouvert" && bouton("Verrouiller", "prive-verrouiller", () => p.verrouiller()), importer(ctx), etat === "verrouillé" && bouton("Effacer", "prive-effacer", () => p.effacer())))));

@@ -40,7 +40,7 @@ function premiere(ctx, { d, t, i }) {
     echeance(ctx, d) && h("p", { class: d.echeance.date ? "cle-date" : "quand-seance" }, echeance(ctx, d)), h("h3", {}, d.titre),
     h("p", { class: "marques" }, etiquette(majuscule(d.type)), d.etat === "en attente" && etiquette("En attente", "statut")), preuve(d), detailAttente(ctx, d),
     t ? h("div", { class: "etape-cle" }, h("p", { class: "quand-seance" }, quandTache(ctx, t)), h("p", { class: "action-cle" }, titreLocal(ctx, t)), statutTache(t) && h("p", { class: "marques" }, statutTache(t)))
-      : h("p", { class: "discret" }, "Prochaine action non précisée. Lou peut la choisir avec toi."),
+      : h("p", { class: "discret" }, "Prochaine action non précisée."),
     gestesDe(ctx, t, t ? "" : d.titre + " : "), pieces(d, "pieces-" + i)));
 }
 function rang(ctx, { d, t, i }, sous, vus, prefixe) {

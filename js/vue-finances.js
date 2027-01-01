@@ -9,7 +9,7 @@ import { bandeauFerme, etatDepot, gestesOuvert } from "./vue-prive.js";
 import { PROFIL } from "./profil.js";
 
 const CLASSES = { "confirmé": "confirme", "réglé": "d-sport", "à vérifier": "statut", "prévu": "" };
-const QUALITE = { "vérifié": "Vérifié à la lecture", "à vérifier": "À vérifier", "non vérifié": "Non vérifié", "non reçu": "Non reçu" };
+const QUALITE = { "vérifié": "Vérifié", "à vérifier": "À vérifier", "non vérifié": "Non vérifié", "non reçu": "Non reçu" };
 const tagStatut = s => etiquette(majuscule(s), CLASSES[s]);
 const tagQualite = q => etiquette(QUALITE[q], q === "vérifié" ? "d-sport" : "statut");
 /* Seule une tâche du domaine Finances peut entrer ici, même si le relevé en cite une autre. */
@@ -22,8 +22,8 @@ const somme = (m, absence) => m === null ? h("span", { class: "montant absent" }
 /* ---------- Le relevé et sa fraîcheur ---------- */
 export function fraicheur(m, r) {
   const jour = jourDe(r.lu_le);
-  return [Date.parse(r.lu_le) > m.maintenant + 300000 && "La date de lecture est dans le futur. Les montants sont à vérifier.",
-    jour < m.aujourdhui && "Dernier état connu. Rien n’a été actualisé depuis cette lecture, les montants sont à vérifier.",
+  return [Date.parse(r.lu_le) > m.maintenant + 300000 && "Date de lecture future · montants à vérifier.",
+    jour < m.aujourdhui && "Dernier état connu · montants à vérifier.",
     (m.aujourdhui < r.periode.du || m.aujourdhui > r.periode.au) && "La période lue ne couvre pas aujourd’hui.",
     r.etat === "partiel" && "Relevé partiel : " + r.raison].filter(Boolean);
 }
@@ -51,8 +51,8 @@ function essentiel(ctx, r) {
   /* « Aujourd’hui » et « prochaine » exigent une date reçue. */
   const duJour = !!v?.date && v.date === ctx.m.aujourdhui, sansJour = (e?.etat === "présent" || e?.etat === "à vérifier") && !e.date;
   return h("section", { class: "essentiel" }, h("h2", { id: "journee", tabindex: "-1", class: "vh" }, "L’essentiel"), h("ul", { class: "priorites" },
-    bloc(ctx, r, duJour ? "Virement à faire aujourd’hui" : v?.date || v?.etat === "présent" || v?.etat === "à vérifier" ? "Virement proposé" : "Virement du jour", v, "Aucun signalé par le moteur", v ? [(v.de || "Compte source non reçu") + " vers " + (v.vers || "compte destination non reçu"), v.date ? !duJour && "Pour " + jour(v.date) : "Date non reçue"].filter(Boolean) : [], { dates: [v?.date], marque: etiquette("Proposé, non exécuté", "non-execute") }),
-    bloc(ctx, r, "Découvert prévu", d, "Aucun signalé par le moteur", d ? [d.du && d.au ? "Du " + jourDit(ctx, d.du) + " au " + jourDit(ctx, d.au) : "Début : " + (d.du ? jourDit(ctx, d.du) : "non reçu") + ". Fin : " + (d.au ? jourDit(ctx, d.au) : "non reçue"), "Point bas de la période"] : [], { dates: [d?.au] }),
+    bloc(ctx, r, duJour ? "Virement à faire aujourd’hui" : v?.date || v?.etat === "présent" || v?.etat === "à vérifier" ? "Virement proposé" : "Virement du jour", v, "Aucun", v ? [(v.de || "Compte source non reçu") + " vers " + (v.vers || "compte destination non reçu"), v.date ? !duJour && "Pour " + jour(v.date) : "Date non reçue"].filter(Boolean) : [], { dates: [v?.date], marque: etiquette("Proposé, non exécuté", "non-execute") }),
+    bloc(ctx, r, "Découvert prévu", d, "Aucun", d ? [d.du && d.au ? "Du " + jourDit(ctx, d.du) + " au " + jourDit(ctx, d.au) : "Début : " + (d.du ? jourDit(ctx, d.du) : "non reçu") + ". Fin : " + (d.au ? jourDit(ctx, d.au) : "non reçue"), "Point bas de la période"] : [], { dates: [d?.au] }),
     bloc(ctx, r, sansJour ? "Grosse échéance, date à vérifier" : "Prochaine grosse échéance", e, "Aucune signalée par le moteur", e ? [e.titre || "Libellé non reçu", majuscule(jour(e.date, "date"))] : [], { dates: [e?.date], marque: e?.statut && e.statut !== "à vérifier" && tagStatut(e.statut) }),
     bloc(ctx, r, "Disponible jusqu’à la paie", p, "Non signalé par le moteur", p ? ["Prochaine paie : " + jour(p.paie_le, "date")] : [], { dates: [p?.paie_le] })));
 }
@@ -98,7 +98,7 @@ function synthese(ctx, r) {
 }
 function propositions(ctx, r, vus) {
   if (!r) return null;
-  return h("section", {}, h("h2", {}, "Virements proposés"), r.propositions.length ? [h("p", { class: "discret avant-liste" }, "Rien n’est exécuté. La décision et l’opération t’appartiennent, hors de cette page."),
+  return h("section", {}, h("h2", {}, "Virements proposés"), r.propositions.length ? [h("p", { class: "discret avant-liste" }, "Aucun virement exécuté."),
     h("ul", { class: "propositions" }, r.propositions.map(p => h("li", { class: "carte" }, plat(
       h("p", { class: "marques" }, etiquette("Non exécuté", "non-execute"), tagQualite(p.qualite)),
       h("div", { class: "trajet" }, h("h3", {}, p.de + " vers " + p.vers), somme(p.montant, "Montant non reçu")),
@@ -118,7 +118,7 @@ export function vueFinances(ctx) {
   const toutes = reunirEcheances(r, neutre), g = classerEcheances(toutes, m.aujourdhui);
   const liees = new Set([...toutes, ...(r?.propositions || [])].map(x => x.tache).filter(Boolean)), libres = l => l.filter(t => t.domaine === "finances" && !liees.has(t.id));
   const jour = libres(m.vue.jour), venir = libres(m.vue.venir), sur = r && r.etat === "complet" && !fraicheur(m, r).length;
-  const abimee = m.alertes.some(a => a === "Rubrique illisible : finances." || a === "Rubriques illisibles."), alertes = [abimee && "Le suivi neutre est arrivé abîmé. Lou doit le refaire.", ...(neutre?.alertes || []),
+  const abimee = m.alertes.some(a => a === "Rubrique illisible : finances." || a === "Rubriques illisibles."), alertes = [abimee && "Suivi illisible, à corriger.", ...(neutre?.alertes || []),
     neutre?.etat === "partiel" && "Suivi neutre partiel" + (neutre.raison ? " : " + neutre.raison : "") + "."].filter(Boolean);
   const tete = [entete(ctx, "Finances"), alertes.length > 0 && h("div", { class: "avertir" }, [...new Set(alertes)].map(a => h("p", {}, a))),
     ...(r && !fraicheur(m, r).length ? [essentiel(ctx, r), bandeau(ctx, r)] : [bandeau(ctx, r), essentiel(ctx, r)])];
@@ -128,7 +128,7 @@ export function vueFinances(ctx) {
     !g.maintenant.length && !jour.length && h("p", { class: "rien" }, sur ? "Rien à faire aujourd’hui dans ce relevé." : "Rien de connu pour aujourd’hui. À vérifier, faute de relevé complet et à jour.")),
   h("section", {}, h("h2", {}, "Prochaines échéances"), liste(ctx, g.venir, vus, false), autres(ctx, venir, vus),
     !g.venir.length && !venir.length && h("p", { class: "rien" }, sur ? "Aucune échéance à venir dans ce relevé." : "Échéances non reçues."),
-    h("p", { class: "discret apres-liste" }, "« Confirmé » veut dire certain, pas réglé. Une échéance absente n’est pas réglée pour autant.")),
+    h("p", { class: "discret apres-liste" }, "Confirmé ≠ réglé. Une échéance absente reste à vérifier.")),
   g.sansDate.length > 0 && h("section", {}, h("h2", {}, "Date à vérifier"), liste(ctx, g.sansDate, vus, false)),
   g.reglees.length > 0 && repli("finances-reglees", "Réglé selon le moteur", g.reglees.length, liste(ctx, g.reglees, vus, false))];
   return ecranDeux(ctx, "finances", pied(ctx, neutre?.sources), tete, [plis("finances-suivi", "Tâches et échéances", ouvert || conflit, conflit, gauche)],

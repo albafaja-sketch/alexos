@@ -11,13 +11,13 @@ function objectifDe(ctx, t) {
 }
 function prochaine(ctx, r) {
   const t = tacheDe(ctx, r.prochaine), titre = h("h2", { id: "journee", tabindex: "-1" }, "Prochaine étape");
-  if (!t) return h("section", {}, titre, h("p", { class: "rien" }, r.planning ? r.planning + "." : couvert(r, ctx.m.aujourdhui) ? "Rien de choisi pour l’instant. Lou proposera la suite." : "Étape non reçue pour aujourd’hui."));
+  if (!t) return h("section", {}, titre, h("p", { class: "rien" }, r.planning ? r.planning + "." : couvert(r, ctx.m.aujourdhui) ? "Aucune étape prévue." : "Étape non reçue pour aujourd’hui."));
   const ou = r.pieces.concat(r.entretien, r.appareils).filter(x => x.taches.includes(t.id)).map(x => x.nom).join(", "), but = objectifDe(ctx, t);
   return h("section", {}, titre, h("div", { class: "carte seance" }, plat(
     h("p", { class: "quand-seance" }, quandTache(ctx, t)), h("h3", {}, titreLocal(ctx, t)),
     h("p", { class: "marques" }, ou && h("span", { class: "tag d-maison" }, ou), statutTache(t)),
     but && h("p", { class: "discret" }, "Objectif : " + but),
-    t.statut === "fait" && h("p", { class: "discret" }, "C’est fait. Lou choisira l’étape suivante."), gestesDe(ctx, t))));
+    t.statut === "fait" && h("p", { class: "discret" }, "Étape terminée."), gestesDe(ctx, t))));
 }
 
 function element(ctx, r, e, vus) {

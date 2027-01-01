@@ -55,7 +55,7 @@ function detail(ctx, j, e) {
   if (t) return fenetreDetail(ctx, t, [...infos, ...infosGarmin(t.domaine === "sport" && sportDe(ctx.m, t.id), ctx.m.aujourdhui)]);
   if (e.lieu) infos.push(["Lieu", e.lieu]);
   ouvrir(n || "Occupé", h("div", { class: "recette" }, faits(infos)), h("div", { class: "valider" },
-    second("Dire à Lou", () => fenetreDire(ctx, "journee", (n || "Créneau pro") + ", " + longue(j.date) + " : "))));
+    second("Ajouter une note", () => fenetreDire(ctx, "journee", (n || "Créneau pro") + ", " + longue(j.date) + " : "))));
 }
 
 function ligneEvenement(ctx, j, e, semaine) {

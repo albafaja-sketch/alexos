@@ -27,7 +27,7 @@ function prochaine(ctx, r) {
   const { suivante, faites } = seances(ctx, r);
   const cochees = faites.map(({ t }) => h("li", {}, h("span", {}, titreLocal(ctx, t), h("small", { class: "attente" }, "Faite. " + etatDe(ctx, t.coche))), boutonAnnuler(ctx, t.coche, "Annuler : " + titreLocal(ctx, t))));
   const fait = cochees.length > 0 && h("ul", { class: "rangs file cochees" }, cochees);
-  if (!suivante) return h("section", {}, h("h2", { id: "journee", tabindex: "-1" }, "Prochaine séance"), fait, h("p", { class: "rien" }, "Aucune séance proposée. Lou adaptera la suite à sa prochaine mise à jour."));
+  if (!suivante) return h("section", {}, h("h2", { id: "journee", tabindex: "-1" }, "Prochaine séance"), fait, h("p", { class: "rien" }, "Aucune séance prévue."));
   const { t, theme, m } = suivante, g = gestes(t), attente = enAttente(t);
   return h("section", {}, h("h2", { id: "journee", tabindex: "-1" }, "Prochaine séance"), fait,
     h("div", { class: "carte seance" },
@@ -59,13 +59,13 @@ function examens(ctx, r) {
 /* ---------- Matières ---------- */
 function charge(ctx, r, m) {
   const c = compteARebours(m, ctx.m.aujourdhui), { faites, reste } = bilanCnam(m), estime = chargeCnam(r, m, ctx.m.aujourdhui);
-  const l = [["Temps fait", faites === NON_VERIFIE ? "Non vérifié" : duree(faites)], ["Reste, estimé par Lou", reste === NON_VERIFIE ? "Non vérifié" : duree(reste)]];
+  const l = [["Temps fait", faites === NON_VERIFIE ? "Non vérifié" : duree(faites)], ["Reste estimé", reste === NON_VERIFIE ? "Non vérifié" : duree(reste)]];
   let signal = null;
   if (c === NON_VERIFIE || c.jours >= 0) {
     if (typeof estime === "string") l.push(["Temps disponible", estime === NON_RECU ? "Non reçu jusqu’à l’examen" : "Non vérifié"]);
     else {
       l.push(["Temps disponible", duree(estime.capacite) + (estime.disponibles ? ", sur " + estime.disponibles + (estime.disponibles > 1 ? " jours" : " jour") : "")]);
-      if (estime.surcharge) signal = h("p", { class: "signal" }, "Selon cette estimation, la charge ne tient pas avant l’examen : il manque " + duree(reste - estime.capacite) + ". Lou peut alléger ou replacer.");
+      if (estime.surcharge) signal = h("p", { class: "signal" }, "Selon cette estimation, la charge ne tient pas avant l’examen : il manque " + duree(reste - estime.capacite) + ". Planning à ajuster.");
       else if (estime.parJour) l.push(["Rythme indicatif", "environ " + duree(estime.parJour) + " par jour disponible"]);
     }
   }
@@ -75,9 +75,9 @@ const STATUT = { "fait": "Fait", "partiel": "En partie", "non fait": "Non fait, 
 function theme(ctx, x, etapes) {
   const { vue } = ctx.m, e = etapes.get(x.etape), t = x.tache && vue.taches.get(x.tache), journal = x.historique;
   const dernier = mode => { const s = (journal || []).filter(s => s.mode === mode && s.fait).pop(); return s ? s.fait + ", " + courte(s.date) : "Aucun fait noté"; };
-  const suite = t ? (t.statut === "fait" ? "Séance faite, Lou proposera la suite" : titreLocal(ctx, t) + ", " + (t.date === ctx.m.aujourdhui ? "aujourd’hui" : courte(t.date)) + (t.minutes ? ", " + duree(t.minutes) : "")) : e?.prochaine_action?.texte || "Non vérifié";
+  const suite = t ? (t.statut === "fait" ? "Séance faite" : titreLocal(ctx, t) + ", " + (t.date === ctx.m.aujourdhui ? "aujourd’hui" : courte(t.date)) + (t.minutes ? ", " + duree(t.minutes) : "")) : e?.prochaine_action?.texte || "Non vérifié";
   return h("li", {}, h("h4", {}, e?.titre || "Thème sans titre"),
-    faits([x.niveau && ["Repère de Lou", x.niveau], ...(journal ? [["À l’oral", dernier("oral")], ["À l’écrit", dernier("écrit")]] : [["Oral et écrit", "Non vérifié"]]),
+    faits([x.niveau && ["Repère", x.niveau], ...(journal ? [["À l’oral", dernier("oral")], ["À l’écrit", dernier("écrit")]] : [["Oral et écrit", "Non vérifié"]]),
       ["Reste estimé", x.reste === undefined ? "Non vérifié" : duree(x.reste)], ["Suite indicative", suite]].filter(Boolean)),
     journal?.length ? depliant("histo-" + x.etape, { class: "histo" }, h("summary", { "data-fk": "histo-" + x.etape }, h("span", {}, "Historique"), h("span", { class: "etat" }), ic("chevron")),
       h("ol", {}, [...journal].reverse().map(s => h("li", {}, h("span", { class: "date" }, courte(s.date)),

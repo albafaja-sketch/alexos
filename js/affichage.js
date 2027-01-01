@@ -17,7 +17,7 @@ export const depliant = (cle, { ouvert = false, ...attrs }, ...enfants) => {
 export const repli = (cle, nom, nombre, liste) => depliant(cle, { class: "attendre" },
   h("summary", { "data-fk": cle }, h("span", { class: "gros" }, nom), h("span", { class: "etat" }, String(nombre)), ic("chevron")), liste);
 
-const ETATS = { "à envoyer": "En attente d’envoi", "envoyée": "Envoyé, en attente de Lou", "à vérifier": "À vérifier dans l’historique" };
+const ETATS = { "à envoyer": "En attente d’envoi", "envoyée": "Envoyé, à traiter", "à vérifier": "À vérifier dans l’historique" };
 export const etatDe = (ctx, a) => ETATS[ctx.m.vue.parId.get(a.id).etat];
 export const boutonAnnuler = (ctx, a, nom) => h("button", { type: "button", class: "lien", "aria-label": nom, "data-fk": "annuler-" + a.id, onclick: () => ctx.annuler(a) }, "Annuler");
 export const enAttente = t => t.coche || t.inverse || t.report || t.ajout;
@@ -67,7 +67,7 @@ export function ligne(ctx, t, genre, { titre = titreLocal(ctx, t), conflit = fal
         statut && h("span", { class: "tag statut" }, statut), infos.length > 0 && h("span", {}, infos.join(" · "))),
       attente && h("small", { class: "attente" }, (t.inverse ? "Annulation : " : "") + etatDe(ctx, attente))),
     attente ? outil("doux", "annuler", "Annuler", false, () => ctx.annuler(attente))
-      : g.question ? outil("doux", "dire", "Dire à Lou", true, () => fenetreDire(ctx, t.id))
+      : g.question ? outil("doux", "dire", "Ajouter une note", true, () => fenetreDire(ctx, t.id))
       : g.reporter && outil("doux secondaire", "reporter", "Reporter", true, () => fenetreReporter(ctx, t)),
     notesDe(ctx, t));
 }
@@ -84,27 +84,27 @@ export function soucis(m) {
   if (m.connexion === "occupé") notes.push("Le dépôt était occupé. Tes actions partiront à la prochaine actualisation.");
   if (m.connexion === "erreur") notes.push("La lecture a échoué. Ta copie et tes actions sont gardées sur cet appareil.");
   if (!m.stockage) notes.push("Cet appareil refuse l’enregistrement : aucune action ne peut être gardée pour l’instant.");
-  if (m.vue?.attente.some(c => c.bloque)) notes.push("Envoi bloqué sur cet appareil. Dans Aujourd’hui, ouvre « En attente de Lou » pour corriger ou annuler.");
+  if (m.vue?.attente.some(c => c.bloque)) notes.push("Envoi bloqué sur cet appareil. Dans Aujourd’hui, ouvre « En attente » pour corriger ou annuler.");
   return notes;
 }
 function ouverture(ctx) {
   const { m } = ctx, j = m.journee, notes = soucis(m);
   let titre, sous = null;
   if (m.premiere) { titre = longue(m.aujourdhui); sous = "Lecture de la journée…"; }
-  else if (!j) { titre = "Aucune journée reçue"; sous = "Nous sommes le " + longue(m.aujourdhui) + ". Tu peux déjà ajouter une tâche ou laisser une note, elles attendront Lou."; }
+  else if (!j) { titre = "Aucune journée reçue"; sous = "Nous sommes le " + longue(m.aujourdhui) + ". Tu peux ajouter une tâche ou une note."; }
   else if (m.ecart === "passée") { titre = "Dernière journée connue"; sous = longue(j.date) + " " + j.date.slice(0, 4) + (j.publie_le !== NON_VERIFIE ? ", publiée " + lecture(j.publie_le, m.aujourdhui) : "") + ". Rien de plus récent n’a été reçu."; }
-  else if (m.ecart === "future") { titre = "Journée d’un autre jour"; sous = "Lou a publié le " + longue(j.date) + " " + j.date.slice(0, 4) + ", mais nous sommes le " + longue(m.aujourdhui) + "."; }
+  else if (m.ecart === "future") { titre = "Journée d’un autre jour"; sous = "Publication du " + longue(j.date) + " " + j.date.slice(0, 4) + ", mais nous sommes le " + longue(m.aujourdhui) + "."; }
   else titre = longue(j.date);
 
   if (m.rappel) notes.push(m.rappel);
   const cle = m.appareil && (m.rappel || ["accès", "introuvable", "écriture"].includes(m.connexion));
-  if (m.illisible) notes.push("La publication « " + m.illisible + " » est illisible. Lou doit la refaire." + (j ? " Voici la dernière journée lisible." : ""));
+  if (m.illisible) notes.push("La publication « " + m.illisible + " » est illisible. À corriger." + (j ? " Voici la dernière journée lisible." : ""));
   if (m.alertes.length) notes.push(m.alertes.join(" ") + " Le reste est affiché.");
   if (m.conflit) notes.push("Une action porte un identifiant déjà pris dans le dépôt. Elle reste ici et n’est pas renvoyée.");
 
   return [h("div", { class: "ouverture" }, m.etiquette && h("span", { class: "etiquette" }, m.etiquette),
     h("h1", { id: "titre", tabindex: "-1" }, titre), sous && h("p", { class: "sous" }, sous),
-    j && !m.ecart && j.mot && h("p", { class: "mot" }, h("span", {}, "Lou"), " " + j.mot)),
+    j && !m.ecart && j.mot && !/^\s*mise à jour(?: de Lou)?(?: effectuée)?[.!\s]*$/iu.test(j.mot) && h("p", { class: "mot" }, j.mot)),
   notes.length > 0 && h("div", { class: "avertir" }, notes.map(n => h("p", {}, n)),
     cle && h("p", {}, h("button", { type: "button", class: "bouton second", "data-fk": "cle", "aria-haspopup": "dialog", onclick: ctx.appareil }, "Voir cet appareil")))];
 }
@@ -148,7 +148,7 @@ const rangAnnulable = (ctx, c, etat, permis) => rang(ctx, c, etat, permis && (no
 function decider(ctx) {
   const l = ctx.m.vue.decider;
   return l.length ? h("section", {}, h("h2", {}, "À décider"), h("ul", { class: "rangs file" }, l.map(c =>
-    rang(ctx, c, (c.question || SANS_QUESTION) + (ctx.m.vue.notes.has(c.action.id) ? " Ta réponse attend Lou." : ""), nom => h("span", { class: "paire" },
+    rang(ctx, c, (c.question || SANS_QUESTION) + (ctx.m.vue.notes.has(c.action.id) ? " Réponse en attente." : ""), nom => h("span", { class: "paire" },
       h("button", { type: "button", class: "lien", "data-fk": "repondre-" + c.action.id, "aria-label": "Répondre : " + nom, "aria-haspopup": "dialog",
         onclick: () => fenetreDire(ctx, c.action.id) }, "Répondre"),
       c.action.type !== "annuler" && boutonAnnuler(ctx, c.action, "Annuler : " + nom)))))) : null;
@@ -163,12 +163,12 @@ function attente(ctx) {
       boutonAnnuler(ctx, c.action, "Annuler : " + nom)))
     : rangAnnulable(ctx, c, ETATS[c.etat], c.etat !== "à vérifier")));
   /* Sur écran étroit, au-delà de deux, la liste se replie pour laisser la place à la journée. */
-  return !ctx.large && l.length > 2 ? repli("attente", "En attente de Lou", l.length, liste)
-    : h("section", {}, h("h2", {}, "En attente de Lou"), liste);
+  return !ctx.large && l.length > 2 ? repli("attente", "En attente", l.length, liste)
+    : h("section", {}, h("h2", {}, "En attente"), liste);
 }
 function traites(ctx) {
   const l = ctx.m.vue.traites.slice(0, 10);
-  return l.length ? repli("traites", "Traité par Lou", l.length, h("ul", { class: "rangs file" }, l.map(c =>
+  return l.length ? repli("traites", "Traité", l.length, h("ul", { class: "rangs file" }, l.map(c =>
     rangAnnulable(ctx, c, (c.etat === "annulé" ? "Annulé le " : "Appliqué le ") + dateFr(c.date, { day: "numeric", month: "long" }), c.etat === "appliqué" && c.action.type !== "noter")))) : null;
 }
 function reorganise(ctx) {
@@ -179,7 +179,7 @@ function reorganise(ctx) {
     const quand = e.reel.length ? dernier(e).date : e.date;
     return ["partiel", "non fait"].includes(e.statut) && e.prochaine_action && quand && quand >= veille && quand <= j.date;
   });
-  return l.length ? h("section", {}, h("h2", {}, "Lou a réorganisé"), h("ul", { class: "rangs reorg" }, l.map(e =>
+  return l.length ? h("section", {}, h("h2", {}, "Planning ajusté"), h("ul", { class: "rangs reorg" }, l.map(e =>
     h("li", {}, h("button", { type: "button", "data-fk": "reorg-" + e.id, "aria-haspopup": "dialog", onclick: () => fenetreBilan(ctx, e) },
       h("span", { class: "passage" },
         h("span", { class: "avant" }, e.statut === "non fait" ? e.titre + ", " + nonFait(e) : e.reel.length ? dernier(e).texte : e.titre + ", " + nomStatut(e).toLowerCase()),
@@ -258,8 +258,8 @@ function objectif(ctx) {
       const t = tacheDe(e), infos = bilan(ctx, e);
       const etat = t?.inverse ? "Annulation en attente" : t && t.coche ? "Fait, en attente" : t && t.report ? courte(t.report.date) + ", en attente"
         : e.statut !== "prévu" ? nomStatut(e) : e.date === m.aujourdhui ? "Aujourd’hui" : e.date ? courte(e.date) : "";
-      if (t && t.coche) infos.splice(1, 0, ["Déclaré", "Tâche faite, en attente de Lou"]);
-      if (t && t.report) infos.splice(1, 0, ["Reporté", longue(t.report.date) + ", en attente de Lou"]);
+      if (t && t.coche) infos.splice(1, 0, ["Déclaré", "Tâche faite, à confirmer"]);
+      if (t && t.report) infos.splice(1, 0, ["Reporté", longue(t.report.date) + ", à confirmer"]);
       return h("li", {}, depliant("etape-" + e.id, {}, h("summary", { "data-fk": "etape-" + e.id },
         h("span", { class: "jalon " + (JALON[e.statut] || ""), "aria-hidden": "true" }), h("span", {}, e.titre), h("span", { class: "etat" }, etat), ic("chevron")), faits(infos)));
     }))));
@@ -271,8 +271,8 @@ export function pied(ctx, propres) {
   const periode = s => s.du ? ", du " + dateFr(s.du, { day: "numeric", month: "long" }) + " au " + dateFr(s.au, { day: "numeric", month: "long" }) : "";
   const vieux = j ? sources.filter(s => s.lu_le === NON_VERIFIE || jourDe(s.lu_le) < m.aujourdhui).length : 0;
   return h("footer", { class: "pied" }, j && depliant("src", {}, h("summary", { "data-fk": "src" },
-    h("span", {}, "Mis à jour par Lou " + lecture(j.publie_le, m.aujourdhui) + (vieux ? " · " + vieux + (vieux > 1 ? " sources plus anciennes" : " source plus ancienne") : "")), ic("chevron")),
-  h("ul", { class: "sources" }, h("li", {}, "Plan de Lou : publié " + lecture(j.publie_le, m.aujourdhui)),
+    h("span", {}, "Mis à jour " + lecture(j.publie_le, m.aujourdhui) + (vieux ? " · " + vieux + (vieux > 1 ? " sources plus anciennes" : " source plus ancienne") : "")), ic("chevron")),
+  h("ul", { class: "sources" }, h("li", {}, "Publication : " + lecture(j.publie_le, m.aujourdhui)),
     m.lue_le && h("li", {}, "Récupéré sur cet appareil : " + lecture(m.lue_le, m.aujourdhui)),
     sources.map(s => h("li", {}, s.nom + " : " + (s.lu_le === NON_VERIFIE ? s.lu_le : "dernière lecture " + lecture(s.lu_le, m.aujourdhui)) + periode(s))),
     m.ignores > 0 && h("li", {}, "Ancien format : " + m.ignores + (m.ignores > 1 ? " fichiers laissés de côté" : " fichier laissé de côté")))),

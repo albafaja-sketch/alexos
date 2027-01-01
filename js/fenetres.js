@@ -144,7 +144,7 @@ export function fenetreAjouter(ctx, saisi = null, ancienne) {
   const auj = ctx.m.aujourdhui;
   const titre = h("input", { type: "text", required: true, maxlength: 90, autocomplete: "off", "data-debut": true, value: saisi?.titre });
   const date = h("input", { type: "date", required: true, min: auj, value: saisi?.date || auj }), place = h("p", { class: "intro attente", role: "status", "data-avis": true });
-  const dom = h("select", {}, h("option", { value: "à classer" }, "Lou choisira"),
+  const dom = h("select", {}, h("option", { value: "à classer" }, "À classer"),
     DOMAINES.filter(d => d !== "à classer").map(d => h("option", { value: d }, nomDomaine(d))));
   if (saisi) dom.value = saisi.domaine;
   ouvrir("Ajouter", alerteAnnuaire(ctx), rappelPrive(ctx), formulaire(() => {
@@ -156,7 +156,7 @@ export function fenetreAjouter(ctx, saisi = null, ancienne) {
   }, champ("Quoi", titre), champ("Quel jour", date), champ("Rubrique", dom), place, valider("Ajouter")));
 }
 
-export const SANS_QUESTION = "Lou n’a pas écrit sa question.";
+export const SANS_QUESTION = "Question non reçue.";
 export function fenetreDire(ctx, id, saisi = "", ancienne) {
   const litige = ctx.m.vue.decider.find(c => c.action.id === id);
   const taches = [...ctx.m.vue.jour, ...ctx.m.vue.venir];
@@ -164,15 +164,15 @@ export function fenetreDire(ctx, id, saisi = "", ancienne) {
   const place = h("p", { class: "intro attente", role: "status", "data-avis": true });
   const apropos = h("select", {}, h("option", { value: "journee" }, "Ma journée en général"), taches.map(t => h("option", { value: t.id }, titreLocal(ctx, t))));
   if (id && id !== "journee") {
-    if (!taches.some(t => t.id === id)) apropos.append(h("option", { value: id }, litige ? "La question de Lou" : titreLocal(ctx, id) || "Tâche absente de cette journée"));
+    if (!taches.some(t => t.id === id)) apropos.append(h("option", { value: id }, litige ? "Question" : titreLocal(ctx, id) || "Tâche absente de cette journée"));
     apropos.value = id;
   }
-  ouvrir(litige ? "Répondre à Lou" : "Dire à Lou", alerteAnnuaire(ctx), intro(litige ? litige.question || SANS_QUESTION : "Une phrase suffit. Lou la lira à sa prochaine mise à jour."), rappelPrive(ctx), formulaire(() => {
+  ouvrir(litige ? "Répondre" : "Ajouter une note", alerteAnnuaire(ctx), intro(litige ? litige.question || SANS_QUESTION : "Une phrase suffit."), rappelPrive(ctx), formulaire(() => {
     if (!texteOk(texte)) return;
     const saisie = texte.value.trim(), cible = apropos.value;
     transmettre(ctx, { type: "noter", ancienne, cible, complements: { texte: saisie }, message: "Noté." }, place, () => fenetreDire(ctx, cible, saisie, ancienne));
     if (!texte.isConnected || !fenetre().open) texte.value = "";
-  }, champ("Ta note", texte), champ("À propos de", apropos), place, valider("Dire à Lou")));
+  }, champ("Ta note", texte), champ("À propos de", apropos), place, valider("Ajouter une note")));
   texte.setSelectionRange(saisi.length, saisi.length);
 }
 
@@ -224,19 +224,19 @@ export function fenetreDetail(ctx, t, plus = []) {
   p.push(["Source", sourceTexte(ctx, t)]);
   const annulable = t.coche || t.inverse || t.report || t.ajout;
   ouvrir(titreLocal(ctx, t),
-    g.question && intro("Lou attend ta réponse."),
-    t.souplesse === "fixe" && !g.reporter && intro("Horaire fixe. Pour le changer, dis-le à Lou."),
-    t.recette && g.cocher && intro("Cocher confirme cette préparation : Lou ajustera les stocks. Dis-lui si tu as changé un ingrédient."),
+    g.question && intro("Réponse attendue."),
+    t.souplesse === "fixe" && !g.reporter && intro("Horaire fixe. Ajoute une note pour le modifier."),
+    t.recette && g.cocher && intro("Cocher confirme la préparation et permet d’ajuster les stocks. Signale tout ingrédient modifié."),
     t.recette && blocRecette(t), faits(p),
     h("div", { class: "valider" },
       t.domaine === "travail" && ctx.annuaire && ctx.identites && second("Libellé privé", () => fenetreLibelle(ctx, t)),
       g.cocher && second("Fait", () => { fermer(); ctx.cocher(t); }),
       g.reporter && second("Reporter", () => fenetreReporter(ctx, t)),
-      second("Dire à Lou", () => fenetreDire(ctx, t.id)),
+      second("Ajouter une note", () => fenetreDire(ctx, t.id)),
       g.retirer && !t.ajout && second("Retirer", () => { fermer(); ctx.agir("retirer", t.id, {}, "Retiré."); }),
       annulable && second("Annuler", () => { fermer(); ctx.annuler(annulable); })));
 }
-export const fenetreBilan = (ctx, e) => ouvrir(e.titre, ["partiel", "non fait"].includes(e.statut) && intro("Lou a adapté la suite."),
+export const fenetreBilan = (ctx, e) => ouvrir(e.titre, ["partiel", "non fait"].includes(e.statut) && intro("Suite adaptée."),
   faits([...bilan(ctx, e), ["Source", sourceTexte(ctx, e)]]));
 
 function fenetreLibelle(ctx, t) {

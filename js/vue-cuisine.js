@@ -9,7 +9,7 @@ import { fenetreDire, fenetreReporter } from "./fenetres.js";
 import { depliant, enAttente, etatDe, ligne, notesDe, pied } from "./affichage.js";
 import { bouton, entete, etiquette, jourDit, majuscule, manque, plat } from "./vue-commun.js";
 
-const REVOIR = "à revoir avec Lou";
+const REVOIR = "à revoir";
 const cle = m => m.date + "-" + m.moment;
 const nomPlat = (ctx, m) => m.t?.recette?.nom || (m.t ? titreLocal(ctx, m.t) : ctx.m.vue.titres.get(m.tache ?? m.reserve_de)) || "Plat absent de cette journée";
 const portionsFr = n => n === undefined || n === NON_VERIFIE ? "portions non vérifiées" : n + (n > 1 ? " portions" : " portion");
@@ -50,18 +50,18 @@ const voirRecette = (ctx, m) => m.tache && m.t?.recette ? depliant("recette-" + 
 
 function actions(ctx, m, etat) {
   const { t } = m, k = cle(m), dire = () => fenetreDire(ctx, t ? t.id : "journee");
-  if (m.reserve_de || !t || t.statut === "non fait" || (m.deplace && !enAttente(t))) return etat === REVOIR ? h("div", { class: "valider" }, bouton("Dire à Lou", "dire-" + k, dire)) : null;
+  if (m.reserve_de || !t || t.statut === "non fait" || (m.deplace && !enAttente(t))) return etat === REVOIR ? h("div", { class: "valider" }, bouton("Ajouter une note", "dire-" + k, dire)) : null;
   const g = gestes(t), attente = enAttente(t), annulable = attente || t.cocheTraitee;
   return h("div", { class: "valider" },
     g.cocher && h("button", { type: "button", class: "bouton", "data-fk": "fait-" + k, onclick: () => ctx.cocher(t) }, "Cuisiné"),
     g.reporter && !attente && bouton("Reporter", "reporter-" + k, () => fenetreReporter(ctx, t)),
-    bouton("Dire à Lou", "dire-" + k, dire),
+    bouton("Ajouter une note", "dire-" + k, dire),
     annulable && bouton("Annuler", "annuler-" + k, () => ctx.annuler(annulable)));
 }
 function details(ctx, m) {
   const etat = etatPlat(ctx, m), attente = m.tache && m.t && enAttente(m.t);
   return plat(
-    m.reserve_de && h("p", { class: "discret" }, etat === "confirmé" ? "Part gardée du dîner. Rien à cuisiner." : etat === "prévu" ? "Part du dîner, à garder au frais. Elle se confirme une fois le plat cuisiné." : "Le dîner n’est pas confirmé. Dis à Lou ce que tu préfères."),
+    m.reserve_de && h("p", { class: "discret" }, etat === "confirmé" ? "Part gardée du dîner. Rien à cuisiner." : etat === "prévu" ? "Part du dîner, à garder au frais. Elle se confirme une fois le plat cuisiné." : "Dîner non confirmé."),
     m.tache && (m.t?.report || m.deplace) && h("p", { class: "discret" }, (m.t.date < m.date ? "Plat avancé au " : "Plat reporté au ") + longue(m.t.date) + "."),
     voirRecette(ctx, m), attente && h("p", { class: "attente" }, (m.t.inverse ? "Annulation : " : "") + etatDe(ctx, attente)), m.tache && m.t && notesDe(ctx, m.t), actions(ctx, m, etat));
 }
